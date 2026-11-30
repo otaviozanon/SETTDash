@@ -207,7 +207,9 @@ function Show-PageHome {
     $utilBtnPanel = New-Object System.Windows.Controls.StackPanel
     $utilBtnPanel.Orientation = "Horizontal"
     $utilBtnPanel.VerticalAlignment = "Center"
-    [void](Add-GuiBtn $utilBtnPanel (T "Download SETT Utility") "InstallButtonStyle" { Invoke-DownloadRepoFile -RepoOwner "otaviozanon" -RepoName "settUtility" -FilePath "settUtility.zip" -Label "SETT Utility" })
+    # settUtility has no GitHub releases, just the zip committed at the repo root; ~15MB, so it runs
+    # in a background job (same as the other download buttons) instead of freezing the window.
+    [void](Add-GuiBackgroundBtn $utilBtnPanel (T "Download SETT Utility") { Invoke-DownloadDirectFile -Url "https://raw.githubusercontent.com/otaviozanon/settUtility/main/settUtility.zip" -FileName "settUtility.zip" -Label "SETT Utility" } @('Invoke-DownloadDirectFile') $null "InstallButtonStyle")
     [System.Windows.Controls.Grid]::SetColumn($utilBtnPanel, 3)
     $utilRow.AddChild($utilBtnPanel)
     $utilBorder.Child = $utilRow
