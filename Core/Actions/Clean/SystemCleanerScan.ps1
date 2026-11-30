@@ -10,8 +10,10 @@
 function Get-CleanPathSize {
     param([string[]]$Paths)
     # Compiled walker: the PowerShell version created one object per file and allocated hundreds of
-    # MB on big cache folders. The fallback below is kept for when SettDash.Core cannot load.
-    if (Initialize-SettCore) {
+    # MB on big cache folders. The fallback below is kept for when SettDash.Core cannot load, and
+    # for harnesses that load this file without EmbeddedLibrariesCore (Test-StrictMode).
+    $settCore = Get-Command Initialize-SettCore -CommandType Function -ErrorAction SilentlyContinue
+    if ($settCore -and (Initialize-SettCore)) {
         try { return [long][SettDash.Core.PathScan]::GetTotalSize($Paths) } catch { }
     }
     $total = 0

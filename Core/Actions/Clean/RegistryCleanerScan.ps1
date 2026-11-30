@@ -41,8 +41,10 @@ function Get-RegistryCleanerItems {
     # Compiled scan: the PowerShell version did a provider round trip per key and per value
     # (Get-ItemProperty/Test-Path), which is what made the Registry Cleaner scan slow. Fixes
     # (backup + delete) stay in PowerShell so the sandbox still intercepts them.
-    if (Initialize-SettCore) {
-        try { return @([SettDash.Core.RegistryScan]::Scan()) } catch { }
+    if (Get-Command Initialize-SettCore -CommandType Function -ErrorAction SilentlyContinue) {
+        if (Initialize-SettCore) {
+            try { return @([SettDash.Core.RegistryScan]::Scan()) } catch { }
+        }
     }
     $items = @()
 

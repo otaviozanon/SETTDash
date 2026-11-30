@@ -342,6 +342,11 @@ Assert-True (Test-Path -LiteralPath (Join-Path $keepDir "important.txt")) "A fol
 
 # Anything outside the sandbox root must never be really deleted, no matter what the code asks.
 $outside = Join-Path $env:LOCALAPPDATA "SETTDash\__sandbox_probe__.txt"
+# Fresh CI runners have no %LOCALAPPDATA%\SETTDash yet; Set-Content does not create parents.
+$outsideDir = Split-Path -Parent $outside
+if (-not (Test-Path -LiteralPath $outsideDir)) {
+    [void](Microsoft.PowerShell.Management\New-Item -ItemType Directory -Path $outsideDir -Force)
+}
 Microsoft.PowerShell.Management\Set-Content -LiteralPath $outside -Value "must survive" -Encoding UTF8
 Start-Sandbox
 try { Remove-CleanPath -Path $outside } catch { } finally { Stop-Sandbox }

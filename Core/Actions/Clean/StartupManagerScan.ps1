@@ -103,7 +103,9 @@ function Get-StartupPublisher {
         # Compiled check (WinVerifyTrust) when available; Get-AuthenticodeSignature is ~10-50x
         # slower per file and this runs once per executable in the scan.
         $compiledPublisher = $null
-        if (Initialize-SettCore) { $compiledPublisher = [SettDash.Core.WinSignature]::GetPublisher($exe) }
+        if (Get-Command Initialize-SettCore -CommandType Function -ErrorAction SilentlyContinue) {
+            if (Initialize-SettCore) { $compiledPublisher = [SettDash.Core.WinSignature]::GetPublisher($exe) }
+        }
         if ($null -ne $compiledPublisher) {
             $publisher = $compiledPublisher
         } else {
@@ -286,7 +288,9 @@ function Test-MicrosoftServicePath {
     $isMicrosoft = $false
     try {
         $compiled = $null
-        if (Initialize-SettCore) { $compiled = [SettDash.Core.WinSignature]::GetPublisher($exe) }
+        if (Get-Command Initialize-SettCore -CommandType Function -ErrorAction SilentlyContinue) {
+            if (Initialize-SettCore) { $compiled = [SettDash.Core.WinSignature]::GetPublisher($exe) }
+        }
         if ($null -ne $compiled) {
             $isMicrosoft = ($compiled -eq 'Microsoft Corporation')
             # Most System32 binaries are catalog-signed, not embedded-signed: WinVerifyTrust on the
