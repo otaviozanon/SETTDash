@@ -1,10 +1,14 @@
-# SETTDash
+<div align="center">
+
+# ⚡ SETTDash
 
 **All-in-one Windows optimization & tweaking dashboard** - cache cleaner, network optimizer, system tweaks, game mode, privacy, services, startup manager, benchmarks, hardware sensors and installers, in a single dark WPF interface. Self-contained PowerShell executable, no installation required.
 
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-1f6feb.svg?style=flat-square)]()
 [![License](https://img.shields.io/badge/license-GPL--3.0-3fb950.svg?style=flat-square)](LICENSE)
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-8b949e.svg?style=flat-square)]()
+
+</div>
 
 > Administrator privileges are required for registry, service, power and privacy changes. The executable requests elevation on launch.
 
