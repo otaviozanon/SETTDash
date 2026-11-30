@@ -135,6 +135,8 @@ $dotNetWriteAllowList = @(
     'EmbeddedProgramsCore.ps1|WriteAllBytes'  # embedded binaries/fonts/DLLs are decoded into the versioned runtime folder
     'InstallHelpers.ps1|WriteAllBytes'        # TechPowerUp POST body is written into the versioned runtime folder before the Desktop move
     'InstallHelpers.ps1|Create'               # GitHub release asset is streamed into the versioned runtime folder before the Desktop move
+    'Build.ps1|WriteAllBytes'                 # build tooling: emits Core\Embed\Libraries\SettDash.Core.dll.ps1
+    'Build.ps1|WriteAllText'                  # build tooling: writes the generated embedded DLL blob
 )
 $dotNetWrites = @()
 foreach ($file in $sourceFiles) {
@@ -199,7 +201,8 @@ $sweepExclusions = @(
     'Get-DiskQueueDepthResult',
     'Invoke-SelfUpdate',                                     # opens a WPF progress dialog
     'Watch-PawnIOInstallResult',                             # needs DispatcherTimer + a real window
-    'Show-PawnIOInstallPrompt'
+    'Show-PawnIOInstallPrompt',
+    'Invoke-SettCoreBuild'                                   # Build.ps1 tooling, never loaded at runtime
 )
 
 # These are swept (they must not throw) but are allowed to report an error, because the sandbox

@@ -33,6 +33,7 @@
 - Administrator rights.
 - The release `.exe` is self-contained: PowerShell 5.1 is already part of Windows, no modules or installers are needed.
 - Running from source additionally needs PowerShell 5.1+ and the `ps2exe` module (only to compile).
+- Changing `Core/Lib` needs the Roslyn C# compiler from Visual Studio Build Tools; without it, `Build.ps1` keeps the committed `SettDash.Core.dll` blob.
 
 ## Download
 
@@ -57,6 +58,7 @@ Main/                  XAML layout, window, title bar, startup sequence
 Sidebar/               sidebar wiring and one file per page
 Core/Helpers/          logging, theme, navigation, cards, background jobs, updater
 Core/Actions/          scan/apply/revert functions (clean, tweaks, benchmarks, ...)
+Core/Lib/              C# hot paths compiled into SettDash.Core.dll (scans, RAM kernels, sensors)
 Core/Embed/            embedded tools, libraries and font (base64 + gzip)
 Core/Gauges/           gauge and bar builders
 tests/                 one test suite per concern, orchestrated by Run-All.ps1

@@ -9,7 +9,9 @@
    Install-Module ps2exe -Scope CurrentUser
    ```
 
-3. Enable the commit-message hook (once per clone):
+3. Install the C# compiler used for `Core\Lib` (only needed when you change those files). Visual Studio Build Tools with the .NET desktop workload provides `MSBuild\Current\Bin\Roslyn\csc.exe`, which `Build.ps1` finds automatically. Without it, the committed `Core\Embed\Libraries\SettDash.Core.dll.ps1` is used as-is.
+
+4. Enable the commit-message hook (once per clone):
 
    ```powershell
    git config core.hooksPath .githooks
@@ -21,7 +23,7 @@
 .\Build.ps1
 ```
 
-This writes the generated `SETTDash.ps1` (ignored by git). Compile it with `ps2exe` as shown in the README, then delete the generated script. Release builds are produced by `.github/workflows/release.yml`; do not commit `SETTDash.ps1` or `SETTDash.exe`.
+This writes the generated `SETTDash.ps1` (ignored by git) and recompiles `Core\Lib\*.cs` into the embedded `SettDash.Core.dll` blob. Compile it with `ps2exe` as shown in the README, then delete the generated script. Release builds are produced by `.github/workflows/release.yml`; do not commit `SETTDash.ps1` or `SETTDash.exe`. Commit the regenerated `SettDash.Core.dll.ps1` whenever `Core\Lib` changes.
 
 ## Tests
 

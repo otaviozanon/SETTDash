@@ -28,6 +28,35 @@ $Script:Vortice3DLibraryOrder = @(
     "Vortice.Direct3D11.dll"
 )
 
+# Extracted + loaded on first use rather than at startup, so a missing/broken DLL degrades to the
+# PowerShell fallbacks instead of blocking the app. Callers check the return value.
+$Script:SettCoreAvailable = $false
+$Script:SettCoreFailed = $false
+$Script:SettCoreDllPath = $null
+
+# Used by: RAM benchmark, file/registry scans, signature checks, sensor polling.
+# Loads Core\Lib\*.cs (compiled by Build.ps1). Returns $false when the DLL cannot be extracted or
+# loaded, and every caller keeps a pure-PowerShell path for that case.
+function Initialize-SettCore {
+    if ($Script:SettCoreAvailable) { return $true }
+    if ($Script:SettCoreFailed) { return $false }
+    try {
+        $libDir = Join-Path (Get-EmbeddedRuntimeDir) "Libraries"
+        $outPath = Join-Path $libDir "SettDash.Core.dll"
+        [void](Save-EmbeddedFile -Path $outPath -Bytes (Expand-EmbeddedBlob $Script:EmbeddedLibraries["SettDash.Core.dll"]))
+        Add-Type -Path $outPath -ErrorAction Stop
+        $Script:SettCoreDllPath = $outPath
+        $Script:SettCoreAvailable = $true
+        return $true
+    } catch {
+        $Script:SettCoreFailed = $true
+        if (Get-Command Write-GuiLog -CommandType Function -ErrorAction SilentlyContinue) {
+            Write-GuiLog ("SettDash.Core init failed: {0}" -f $_.Exception.Message) "WARN"
+        }
+        return $false
+    }
+}
+
 # Extracts (once per running version) and loads the Vortice/SharpGen DLL chain required for real
 # Direct3D11 GPU rendering. Safe to call multiple times (no-op after the first success/failure).
 function Initialize-Vortice3D {
@@ -55,6 +84,34 @@ function Initialize-Vortice3D {
 function Initialize-LibreHardwareMonitor {
     if ($Script:LHMAvailable) { return $true }
     if ($Script:LHMInitFailed) { return $false }
+    # Preferred path: Core\Lib\Sensors.cs owns Computer.Open/Update on one dedicated thread. The
+    # old code opened it on the UI thread and walked it from a DispatcherTimer, which stalled the
+    # window for the duration of every hardware read.
+    if (Initialize-SettCore) {
+        try {
+            # HidSharp + LibreHardwareMonitor must be loaded in the AppDomain before the compiled
+            # service opens the Computer: LHM resolves HidSharp lazily for controllers, and a
+            # missing dependency inside its own worker thread kills the process instead of throwing.
+            $libDir = Join-Path (Get-EmbeddedRuntimeDir) "Libraries"
+            foreach ($key in @("HidSharp.dll", "LibreHardwareMonitorLib.dll")) {
+                $outPath = Join-Path $libDir $key
+                [void](Save-EmbeddedFile -Path $outPath -Bytes (Expand-EmbeddedBlob $Script:EmbeddedLibraries[$key]))
+                Add-Type -Path $outPath -ErrorAction Stop
+            }
+            if ([SettDash.Core.Sensors.SensorService]::EnsureStarted(20000)) {
+                $Script:LHMAvailable = $true
+                Write-GuiLog "LibreHardwareMonitor initialized (dedicated poll thread)" "OK"
+                return $true
+            }
+            $Script:LHMInitFailed = $true
+            Write-GuiLog ("LibreHardwareMonitor init failed: {0}" -f [SettDash.Core.Sensors.SensorService]::LastError) "WARN"
+            return $false
+        } catch {
+            $Script:LHMInitFailed = $true
+            Write-GuiLog "LibreHardwareMonitor init failed: $_" "WARN"
+            return $false
+        }
+    }
     try {
         $libDir = Join-Path (Get-EmbeddedRuntimeDir) "Libraries"
         foreach ($key in @("HidSharp.dll", "LibreHardwareMonitorLib.dll")) {
@@ -107,6 +164,12 @@ function Walk-LHMHardwareInternal {
 # Returns every current sensor reading across all detected hardware, mirroring SensorMonitor.Refresh/Walk.
 function Get-LHMSensorRows {
     if (-not $Script:LHMAvailable) { return @() }
+    # Latest snapshot from the dedicated poll thread: no hardware call happens on the caller's
+    # thread (previously this ran Computer.Update for every hardware node on the UI thread).
+    if ($Script:SettCoreAvailable) {
+        try { return @([SettDash.Core.Sensors.SensorService]::Snapshot()) } catch { }
+    }
+    if (-not $Script:LHMComputer) { return @() }
     $list = New-Object System.Collections.Generic.List[object]
     foreach ($hw in $Script:LHMComputer.Hardware) { Walk-LHMHardwareInternal -Hw $hw -List $list }
     return $list

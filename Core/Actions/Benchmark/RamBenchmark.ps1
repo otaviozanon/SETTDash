@@ -49,6 +49,10 @@ function Get-RamBenchmarkResult {
     $chunk = [byte[]]::new($chunkSize)
     $rnd = [System.Random]::new(42)
     $rnd.NextBytes($chunk)
+    # Compiled kernel when SettDash.Core is available (removes one interpreted iteration per MB);
+    # the PowerShell loop below remains as the fallback.
+    $coreKernels = $false
+    if (Initialize-SettCore) { $coreKernels = $true }
 
     Set-GuiProgress 30 "Measuring write throughput ($phaseBudget s)..."
     $writeSamples = [System.Collections.Generic.List[double]]::new()
@@ -57,10 +61,14 @@ function Get-RamBenchmarkResult {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $bytesMoved = 0L
         do {
-            for ($offset = 0; $offset -lt $size; $offset += $chunkSize) {
-                $len = [Math]::Min($chunkSize, $size - $offset)
-                [System.Buffer]::BlockCopy($chunk, 0, $src, $offset, $len)
-                $bytesMoved += $len
+            if ($coreKernels) {
+                $bytesMoved += [SettDash.Core.RamBench]::WriteChunked($chunk, $src)
+            } else {
+                for ($offset = 0; $offset -lt $size; $offset += $chunkSize) {
+                    $len = [Math]::Min($chunkSize, $size - $offset)
+                    [System.Buffer]::BlockCopy($chunk, 0, $src, $offset, $len)
+                    $bytesMoved += $len
+                }
             }
         } while ($sw.Elapsed.TotalSeconds -lt $MinPassSeconds)
         $sw.Stop()
@@ -79,8 +87,12 @@ function Get-RamBenchmarkResult {
         $passesMoved = 0L
         do {
             # BlockCopy touches both buffers (read source + write destination) each pass.
-            [System.Buffer]::BlockCopy($src, 0, $dst, 0, $size)
-            $passesMoved += (2 * $size)
+            if ($coreKernels) {
+                $passesMoved += [SettDash.Core.RamBench]::Copy($src, $dst)
+            } else {
+                [System.Buffer]::BlockCopy($src, 0, $dst, 0, $size)
+                $passesMoved += (2 * $size)
+            }
         } while ($sw.Elapsed.TotalSeconds -lt $MinPassSeconds)
         $sw.Stop()
         $sample = [math]::Round(($passesMoved / 1MB) / $sw.Elapsed.TotalSeconds)
@@ -150,6 +162,8 @@ function Get-RamReadLatencyResult {
     $readBudget = $DurationSeconds * 0.6
     $chunkSize = [Math]::Min(256KB, $size)
     $dst = [byte[]]::new($chunkSize)
+    $coreKernels = $false
+    if (Initialize-SettCore) { $coreKernels = $true }
 
     Set-GuiProgress 15 "Measuring read throughput ($([math]::Round($readBudget)) s)..."
     $readSamples = [System.Collections.Generic.List[double]]::new()
@@ -158,10 +172,14 @@ function Get-RamReadLatencyResult {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $bytesRead = 0L
         do {
-            for ($offset = 0; $offset -lt $size; $offset += $chunkSize) {
-                $len = [Math]::Min($chunkSize, $size - $offset)
-                [System.Buffer]::BlockCopy($src, $offset, $dst, 0, $len)
-                $bytesRead += $len
+            if ($coreKernels) {
+                $bytesRead += [SettDash.Core.RamBench]::ReadChunked($src, $dst)
+            } else {
+                for ($offset = 0; $offset -lt $size; $offset += $chunkSize) {
+                    $len = [Math]::Min($chunkSize, $size - $offset)
+                    [System.Buffer]::BlockCopy($src, $offset, $dst, 0, $len)
+                    $bytesRead += $len
+                }
             }
         } while ($sw.Elapsed.TotalSeconds -lt $MinPassSeconds)
         $sw.Stop()
@@ -177,12 +195,17 @@ function Get-RamReadLatencyResult {
     $latencyMB = if ([IntPtr]::Size -eq 4) { 16 } else { 64 }
     $elements = [int](($latencyMB * 1MB) / 4)
     Set-GuiProgress 55 "Building random-access pattern ($latencyMB MB)..."
-    $order = [int[]]::new($elements)
-    for ($i = 0; $i -lt $elements; $i++) { $order[$i] = $i }
-    $rnd = [System.Random]::new(99)
-    for ($i = $elements - 1; $i -gt 0; $i--) {
-        $j = $rnd.Next(0, $i)
-        $tmp = $order[$i]; $order[$i] = $order[$j]; $order[$j] = $tmp
+    $order = $null
+    if ($coreKernels) {
+        $order = [SettDash.Core.RamBench]::BuildChaseOrder($elements, 99)
+    } else {
+        $order = [int[]]::new($elements)
+        for ($i = 0; $i -lt $elements; $i++) { $order[$i] = $i }
+        $rnd = [System.Random]::new(99)
+        for ($i = $elements - 1; $i -gt 0; $i--) {
+            $j = $rnd.Next(0, $i)
+            $tmp = $order[$i]; $order[$i] = $order[$j]; $order[$j] = $tmp
+        }
     }
 
     $latencyBudget = [Math]::Max(2, $DurationSeconds - $readBudget)
@@ -192,10 +215,15 @@ function Get-RamReadLatencyResult {
     $idx = 0
     $batchSize = 200000
     do {
-        $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        for ($k = 0; $k -lt $batchSize; $k++) { $idx = $order[$idx] }
-        $sw.Stop()
-        $nsPerAccess = [math]::Round(($sw.Elapsed.TotalMilliseconds * 1000000.0) / $batchSize, 1)
+        if ($coreKernels) {
+            # Compiled chase: the reported ns/access is memory latency, not PowerShell's indexing.
+            $nsPerAccess = [math]::Round([SettDash.Core.RamBench]::ChaseNsPerAccess($order, $batchSize), 1)
+        } else {
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            for ($k = 0; $k -lt $batchSize; $k++) { $idx = $order[$idx] }
+            $sw.Stop()
+            $nsPerAccess = [math]::Round(($sw.Elapsed.TotalMilliseconds * 1000000.0) / $batchSize, 1)
+        }
         $latencySamples.Add($nsPerAccess) | Out-Null
         if ($OnLatencySample) { & $OnLatencySample $nsPerAccess }
         Set-GuiProgress (65 + [math]::Min(30, [math]::Round($phaseSw.Elapsed.TotalSeconds / $latencyBudget * 30)))

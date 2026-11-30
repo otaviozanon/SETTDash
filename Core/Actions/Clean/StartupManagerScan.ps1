@@ -100,11 +100,19 @@ function Get-StartupPublisher {
     if ($Cache -and $Cache.ContainsKey($key)) { return $Cache[$key] }
     $publisher = ''
     try {
-        $sig = Get-AuthenticodeSignature -LiteralPath $exe -ErrorAction Stop
-        if ($sig.SignerCertificate -and $sig.SignerCertificate.Subject -match 'O=([^,]+)') {
-            $publisher = $Matches[1].Trim()
+        # Compiled check (WinVerifyTrust) when available; Get-AuthenticodeSignature is ~10-50x
+        # slower per file and this runs once per executable in the scan.
+        $compiledPublisher = $null
+        if (Initialize-SettCore) { $compiledPublisher = [SettDash.Core.WinSignature]::GetPublisher($exe) }
+        if ($null -ne $compiledPublisher) {
+            $publisher = $compiledPublisher
         } else {
-            $publisher = 'Unsigned'
+            $sig = Get-AuthenticodeSignature -LiteralPath $exe -ErrorAction Stop
+            if ($sig.SignerCertificate -and $sig.SignerCertificate.Subject -match 'O=([^,]+)') {
+                $publisher = $Matches[1].Trim()
+            } else {
+                $publisher = 'Unsigned'
+            }
         }
     } catch { $publisher = '' }
     if ($Cache) { $Cache[$key] = $publisher }
@@ -277,8 +285,20 @@ function Test-MicrosoftServicePath {
     }
     $isMicrosoft = $false
     try {
-        $sig = Get-AuthenticodeSignature -FilePath $exe -ErrorAction Stop
-        $isMicrosoft = ($null -ne $sig.SignerCertificate) -and ($sig.SignerCertificate.Subject -match 'O=Microsoft Corporation')
+        $compiled = $null
+        if (Initialize-SettCore) { $compiled = [SettDash.Core.WinSignature]::GetPublisher($exe) }
+        if ($null -ne $compiled) {
+            $isMicrosoft = ($compiled -eq 'Microsoft Corporation')
+            # Most System32 binaries are catalog-signed, not embedded-signed: WinVerifyTrust on the
+            # file reports unsigned. Keep the old "lives under Windows" rule for that case instead
+            # of suddenly listing every Microsoft service as third-party.
+            if (-not $isMicrosoft -and $compiled -eq 'Unsigned' -and $exe -match '^[A-Za-z]:\\Windows\\') {
+                $isMicrosoft = $true
+            }
+        } else {
+            $sig = Get-AuthenticodeSignature -FilePath $exe -ErrorAction Stop
+            $isMicrosoft = ($null -ne $sig.SignerCertificate) -and ($sig.SignerCertificate.Subject -match 'O=Microsoft Corporation')
+        }
     } catch {
         $isMicrosoft = $exe -match '^[A-Za-z]:\\Windows\\'
     }

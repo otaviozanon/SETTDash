@@ -98,55 +98,17 @@ void main(uint3 id : SV_DispatchThreadID) {
 # safe to call Initialize-D3DShaderCompiler repeatedly (no-op after the type exists).
 function Initialize-D3DShaderCompiler {
     if ("D3DShaderCompiler" -as [type]) { return $true }
-    try {
-        Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-
-public static class D3DShaderCompiler {
-    [DllImport("d3dcompiler_47.dll", CharSet = CharSet.Ansi)]
-    private static extern int D3DCompile(
-        [MarshalAs(UnmanagedType.LPStr)] string pSrcData, UIntPtr srcDataSize,
-        string pSourceName, IntPtr pDefines, IntPtr pInclude,
-        [MarshalAs(UnmanagedType.LPStr)] string pEntrypoint,
-        [MarshalAs(UnmanagedType.LPStr)] string pTarget,
-        uint flags1, uint flags2, out IntPtr ppCode, out IntPtr ppErrorMsgs);
-
-    [ComImport, Guid("8BA5FB08-5195-40E2-AC58-0D989C3A0102"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface ID3DBlobCOM {
-        [PreserveSig] IntPtr GetBufferPointer();
-        [PreserveSig] UIntPtr GetBufferSize();
-    }
-
-    public static byte[] Compile(string hlsl, string entryPoint, string target) {
-        IntPtr code = IntPtr.Zero, errors = IntPtr.Zero;
-        int hr = D3DCompile(hlsl, (UIntPtr)hlsl.Length, "shader.hlsl", IntPtr.Zero, IntPtr.Zero, entryPoint, target, 0, 0, out code, out errors);
-        if (hr != 0) {
-            string msg = "D3DCompile failed (HRESULT 0x" + hr.ToString("X8") + ")";
-            if (errors != IntPtr.Zero) {
-                var blobErr = (ID3DBlobCOM)Marshal.GetObjectForIUnknown(errors);
-                IntPtr p = blobErr.GetBufferPointer();
-                int len = (int)blobErr.GetBufferSize();
-                msg = Marshal.PtrToStringAnsi(p, len) + " (HRESULT 0x" + hr.ToString("X8") + ")";
-                Marshal.Release(errors);
-            }
-            throw new Exception(msg);
-        }
-        var blob = (ID3DBlobCOM)Marshal.GetObjectForIUnknown(code);
-        IntPtr bufPtr = blob.GetBufferPointer();
-        int bufLen = (int)blob.GetBufferSize();
-        byte[] result = new byte[bufLen];
-        Marshal.Copy(bufPtr, result, 0, bufLen);
-        Marshal.Release(code);
-        return result;
-    }
-}
-"@ -ErrorAction Stop
-        return $true
-    } catch {
-        Write-GuiLog ((T "D3DShaderCompiler init failed: {0}") -f $_) "WARN"
+    # The interop lives in SettDash.Core.dll (Core\Lib\D3DCompiler.cs); nothing is compiled at
+    # runtime anymore.
+    if (-not (Initialize-SettCore)) {
+        Write-GuiLog ((T "D3DShaderCompiler init failed: {0}") -f "SettDash.Core unavailable") "WARN"
         return $false
     }
+    if (-not ("D3DShaderCompiler" -as [type])) {
+        Write-GuiLog ((T "D3DShaderCompiler init failed: {0}") -f "D3DShaderCompiler missing") "WARN"
+        return $false
+    }
+    return $true
 }
 
 # Median of a block-sample list - the robust "steady state" number used as a sub-test score.

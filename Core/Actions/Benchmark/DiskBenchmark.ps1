@@ -106,39 +106,9 @@ $Script:DiskIoTypeReady = $false
 function Initialize-DiskIoType {
     if ($Script:DiskIoTypeReady) { return $true }
     try {
-        if (-not ([System.Management.Automation.PSTypeName]"SettDiskIo").Type) {
-            Add-Type -TypeDefinition @"
-using System;
-using System.IO;
-using Microsoft.Win32.SafeHandles;
-using System.Runtime.InteropServices;
-
-public static class SettDiskIo
-{
-    const uint GENERIC_READ = 0x80000000;
-    const uint GENERIC_WRITE = 0x40000000;
-    const uint FILE_SHARE_READ = 0x1;
-    const uint FILE_SHARE_WRITE = 0x2;
-    const uint OPEN_EXISTING = 3;
-    const uint FILE_FLAG_NO_BUFFERING = 0x20000000;
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    private static extern SafeFileHandle CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
-
-    public static SafeFileHandle OpenUnbuffered(string path)
-    {
-        // FILE_SHARE_READ | FILE_SHARE_WRITE: the queue-depth test opens this same file from
-        // several threads concurrently, each requesting GENERIC_READ | GENERIC_WRITE - without
-        // also sharing WRITE, the first thread's handle blocks every subsequent thread's open
-        // with ERROR_SHARING_VIOLATION (caught and silently ignored by the caller), so only one
-        // of the N threads ever actually ran despite the result reporting "Threads: N".
-        SafeFileHandle h = CreateFile(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, IntPtr.Zero);
-        if (h.IsInvalid) throw new IOException("CreateFile (unbuffered) failed, Win32 error " + Marshal.GetLastWin32Error());
-        return h;
-    }
-}
-"@ -ErrorAction Stop
-        }
+        # SettDiskIo lives in SettDash.Core.dll (Core\Lib\DiskIo.cs).
+        if (-not (Initialize-SettCore)) { throw "SettDash.Core unavailable" }
+        if (-not ([System.Management.Automation.PSTypeName]"SettDiskIo").Type) { throw "SettDiskIo missing" }
         $Script:DiskIoTypeReady = $true
         return $true
     } catch {
@@ -277,11 +247,9 @@ function Get-DiskQueueDepthResult {
     # blocks - independent handles let the OS/driver dispatch them concurrently, building queue
     # depth, instead of serializing on a single shared FileStream.
     $workloadScript = {
-        param($FilePath, $BlocksInFile, $DurationSeconds, $Sync, $TypeDef)
+        param($FilePath, $BlocksInFile, $DurationSeconds, $Sync)
         try {
-            if (-not ([System.Management.Automation.PSTypeName]"SettDiskIo").Type) {
-                Add-Type -TypeDefinition $TypeDef -ErrorAction Stop
-            }
+            # SettDiskIo is already loaded into the process AppDomain by Initialize-DiskIoType.
             $blockSize = 4096
             $handle = [SettDiskIo]::OpenUnbuffered($FilePath)
             $fs = [System.IO.FileStream]::new($handle, [System.IO.FileAccess]::ReadWrite, $blockSize, $false)
@@ -305,37 +273,6 @@ function Get-DiskQueueDepthResult {
         }
     }
 
-    $typeDef = @"
-using System;
-using System.IO;
-using Microsoft.Win32.SafeHandles;
-using System.Runtime.InteropServices;
-
-public static class SettDiskIo
-{
-    const uint GENERIC_READ = 0x80000000;
-    const uint GENERIC_WRITE = 0x40000000;
-    const uint FILE_SHARE_READ = 0x1;
-    const uint FILE_SHARE_WRITE = 0x2;
-    const uint OPEN_EXISTING = 3;
-    const uint FILE_FLAG_NO_BUFFERING = 0x20000000;
-
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    private static extern SafeFileHandle CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
-
-    public static SafeFileHandle OpenUnbuffered(string path)
-    {
-        // Each RunspacePool worker opens its own handle on the same file concurrently - without
-        // also sharing WRITE, the first thread to open it blocks every other thread's open with
-        // ERROR_SHARING_VIOLATION, silently collapsing the "queue depth" test down to 1 real
-        // worker regardless of the requested $Threads count.
-        SafeFileHandle h = CreateFile(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, IntPtr.Zero);
-        if (h.IsInvalid) throw new IOException("CreateFile (unbuffered) failed, Win32 error " + Marshal.GetLastWin32Error());
-        return h;
-    }
-}
-"@
-
     $pool = [runspacefactory]::CreateRunspacePool(1, $Threads)
     $pool.Open()
     try {
@@ -344,7 +281,7 @@ public static class SettDiskIo
         $jobs = for ($i = 0; $i -lt $Threads; $i++) {
             $ps = [powershell]::Create()
             $ps.RunspacePool = $pool
-            [void]$ps.AddScript($workloadScript).AddArgument($testFile).AddArgument($blocksInFile).AddArgument($DurationSeconds).AddArgument($counters[$i]).AddArgument($typeDef)
+            [void]$ps.AddScript($workloadScript).AddArgument($testFile).AddArgument($blocksInFile).AddArgument($DurationSeconds).AddArgument($counters[$i])
             [PSCustomObject]@{ Shell = $ps; Handle = $ps.BeginInvoke() }
         }
         $samples = [System.Collections.Generic.List[double]]::new()
@@ -370,7 +307,10 @@ public static class SettDiskIo
             $totalOps += ($j.Shell.EndInvoke($j.Handle) | Select-Object -First 1)
             $j.Shell.Dispose()
         }
-        $firstError = ($counters | Where-Object { $_.Error } | Select-Object -First 1).Error
+        # StrictMode: a pipeline that finds nothing is $null, and reading .Error on it throws. The
+        # worker's Error is only set when its try/catch fired, so this is the normal path.
+        $errorCounter = @($counters | Where-Object { $_.Error } | Select-Object -First 1)
+        $firstError = if ($errorCounter.Count -gt 0) { $errorCounter[0].Error } else { $null }
         if ($totalOps -eq 0 -and $firstError) {
             Write-GuiLog ((T "Queue-depth disk test skipped: {0}") -f $firstError) "WARN"
             return $null
