@@ -59,7 +59,8 @@ function Show-PageInstallers {
     } "&#xE8BD;" "Brush_AccentPurple" -WrapButtons
     Add-GuiCard (T "Games") (T "Gaming platforms.") {
         param($w)
-        Add-GuiBtn $w "FACEIT" "InstallButtonStyle" { Invoke-InstallWingetApp "FACEITLTD.FACEITClient" "FACEIT" -FallbackUrl "https://www.faceit.com/en/downloads" }
+        Add-GuiBtn $w "FACEIT Client" "InstallButtonStyle" { Invoke-InstallWingetApp "FACEITLTD.FACEITClient" "FACEIT Client" -FallbackUrl "https://www.faceit.com/en/downloads" }
+        Add-GuiBackgroundBtn $w "FACEIT AC" { Invoke-DownloadDirectFile -Url "https://anticheat-client.faceit-cdn.net/FACEITInstaller_64.exe" -FileName "FACEITInstaller_64.exe" -Label "FACEIT Anti-Cheat" } @('Invoke-DownloadDirectFile') $null "InstallButtonStyle"
         Add-GuiBtn $w "GamersClub" "InstallButtonStyle" { Invoke-InstallWingetApp "br.gamersclub.launcher" "GamersClub" -FallbackUrl "https://gamersclub.com.br/" }
         Add-GuiBackgroundBtn $w "LuaTools" { Invoke-DownloadLatestRelease -RepoOwner "madoiscool" -RepoName "luatools" -AssetPattern "*-Setup.exe" -Label "LuaTools" } @('Invoke-DownloadLatestRelease') $null "InstallButtonStyle"
     } "&#xE7FC;" "Brush_AccentRed" -WrapButtons
