@@ -7,51 +7,38 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# Two pushes to main close together would otherwise bump the same version twice and race for the
+# tag. Queue them instead of cancelling: the second one still needs its own release.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   # Gate: nothing is versioned, tagged or published until the test suite is green.
   # The smoke suite compiles the app with ps2exe (-x64, unelevated) and walks every page, which is
   # what catches the crashes that only happen in the compiled host.
   test:
-    runs-on: windows-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Run test suite
-        shell: pwsh
-        run: |
-          .\tests\Run-All.ps1
-          if ($LASTEXITCODE -ne 0) { throw "Test suite failed (exit $LASTEXITCODE)" }
-
-      - name: Upload smoke artifacts
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smoke-artifacts
-          path: |
-            tests/.tools/smoke-marker.txt
-            tests/.tools/smoke-stdout.txt
-            tests/.tools/smoke-stderr.txt
-            tests/.tools/SETTDash.smoke.ps1
-            tests/.tools/sandbox-native.txt
-            tests/.tools/sandbox-runtime/**
-          if-no-files-found: ignore
-          retention-days: 7
+    uses: ./.github/workflows/tests.yml
 
   release:
     needs: test
     runs-on: windows-latest
+    # Only this job pushes the tag and publishes the release.
+    permissions:
+      contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Determine version and tag
         id: ver
         shell: pwsh
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           $skip = $false
           $version = $null
@@ -77,6 +64,7 @@ jobs:
             if (-not (git tag -l $script:tag)) {
               git tag $script:tag
               git push origin $script:tag
+              if ($LASTEXITCODE -ne 0) { throw "Failed to push tag $script:tag" }
               Write-Host "Tagged $script:tag"
             } else {
               Write-Host "Tag $script:tag already exists"
@@ -99,7 +87,20 @@ jobs:
             $version = $tag.TrimStart('v')
           }
           elseif ($env:GITHUB_REF_TYPE -eq 'branch') {
-            $changed = git diff --name-only HEAD~1 HEAD 2>$null
+            # Compare against the commit before the push, not HEAD~1: a push carrying several
+            # commits would otherwise only look at the last one and skip a release whose source
+            # changes came earlier in the same push.
+            $base = $env:PUSH_BEFORE
+            $baseOk = $false
+            if ($base -and $base -notmatch '^0+$') {
+              git cat-file -e "$base^{commit}" 2>$null
+              $baseOk = ($LASTEXITCODE -eq 0)
+            }
+            if ($baseOk) {
+              $changed = git diff --name-only $base HEAD 2>$null
+            } else {
+              $changed = git diff --name-only HEAD~1 HEAD 2>$null
+            }
             if ($changed -match '^(Core/|Main/|Sidebar/|Build\.ps1|SETTDash\.ico|icon_lightning\.ico)') {
               Set-BumpVersion
             } else {
@@ -138,25 +139,6 @@ jobs:
           if (-not (Get-Command Invoke-ps2exe -ErrorAction Stop)) { throw "ps2exe module failed to load" }
           Write-Host "ps2exe module installed from MScholtes/PS2EXE@$sha"
 
-      - name: Inject version into dashboard sources
-        if: steps.ver.outputs.skip != 'true'
-        shell: pwsh
-        run: |
-          $version = "${{ steps.ver.outputs.version }}"
-
-          (Get-Content 'Main\Layout.ps1' -Raw) -replace 'Dashboard v[0-9]+\.[0-9]+(\.[0-9]+)?', "Dashboard v$version" |
-            Set-Content 'Main\Layout.ps1' -NoNewline
-
-          (Get-Content 'Main\Startup.ps1' -Raw) -replace 'Dashboard v[0-9]+\.[0-9]+(\.[0-9]+)?', "Dashboard v$version" |
-            Set-Content 'Main\Startup.ps1' -NoNewline
-
-          (Get-Content 'Main\Window.ps1' -Raw) `
-            -replace 'SETTDash v[0-9]+\.[0-9]+(\.[0-9]+)?', "SETTDash v$version" `
-            -replace '\$Script:AppVersion = "[0-9]+\.[0-9]+\.[0-9]+"', "`$Script:AppVersion = `"$version`"" |
-            Set-Content 'Main\Window.ps1' -NoNewline
-
-          Write-Host "Injected version $version into dashboard sources"
-
       - name: Concatenate modular sources
         if: steps.ver.outputs.skip != 'true'
         env:
@@ -182,7 +164,7 @@ jobs:
 
       - name: Upload artifact
         if: steps.ver.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: SETTDash
           path: SETTDash.exe

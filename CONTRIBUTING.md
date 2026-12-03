@@ -25,6 +25,10 @@
 
 This writes the generated `SETTDash.ps1` (ignored by git) and recompiles `Core\Lib\*.cs` into the embedded `SettDash.Core.dll` blob. Compile it with `ps2exe` as shown in the README, then delete the generated script. Release builds are produced by `.github/workflows/release.yml`; do not commit `SETTDash.ps1` or `SETTDash.exe`. Commit the regenerated `SettDash.Core.dll.ps1` whenever `Core\Lib` changes.
 
+- The window layout lives in `Main\Layout.xaml` (plain XAML); `Build.ps1` embeds it as `[xml]$xaml`. No line may start with `'@`.
+- The version shown in the UI comes only from `$Script:AppVersion` (`Main\Window.ps1`), which `Build.ps1` injects. Do not hard-code a version in a `T()` string.
+- Replacing or adding a file under `Core\Embed` requires updating its entry (`sha256`, `bytes`, `version`) in `Core\Embed\manifest.json` in the same commit; `Test-StaticGuards` fails otherwise.
+
 ## Tests
 
 Run before every commit that changes source:
@@ -49,19 +53,19 @@ Conventional Commits, imperative mood, first line under 72 characters:
 
 Allowed types:
 
-| Type | Use for |
-| --- | --- |
-| `feat` | a user-visible feature |
-| `fix` | a bug fix |
-| `docs` | README, comments |
-| `style` | formatting only |
-| `refactor` | no behaviour change |
-| `perf` | performance |
-| `test` | tests only |
-| `build` | build scripts, dependencies |
-| `ci` | workflows |
-| `chore` | maintenance |
-| `revert` | reverting a previous commit |
+| Type       | Use for                     |
+| ---------- | --------------------------- |
+| `feat`     | a user-visible feature      |
+| `fix`      | a bug fix                   |
+| `docs`     | README, comments            |
+| `style`    | formatting only             |
+| `refactor` | no behaviour change         |
+| `perf`     | performance                 |
+| `test`     | tests only                  |
+| `build`    | build scripts, dependencies |
+| `ci`       | workflows                   |
+| `chore`    | maintenance                 |
+| `revert`   | reverting a previous commit |
 
 Examples:
 

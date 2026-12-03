@@ -53,6 +53,7 @@ try {
     . (Join-Path $RepoRoot "Core\Helpers\Localization.ps1")
     . (Join-Path $RepoRoot "Core\Actions\Settings\AppBehavior.ps1")
     . (Join-Path $RepoRoot "Core\Helpers\UpdateChecker.ps1")
+    . (Join-Path $RepoRoot "Core\Actions\Clean\RegistryCleanerScan.ps1")
     $Script:CurrentLanguage = "EN"
     $Script:AppVersion = "4.0.7"
 
@@ -66,6 +67,45 @@ try {
     Assert-True ($null -eq (Get-UpdateAvailability -CurrentVersion "not-a-version" -LatestTag "v4.0.8")) "An unparsable current version is ignored"
     Assert-True ($null -eq (Get-UpdateAvailability -CurrentVersion "4.0.7" -LatestTag "banana")) "An unparsable tag is ignored"
     Assert-True ($null -eq (Get-UpdateAvailability -CurrentVersion "" -LatestTag "")) "Empty versions are ignored"
+
+    Write-Section "Test-Settings: update integrity"
+
+    $hex = "ab" * 32
+    Assert-Equal $hex (Get-UpdateExpectedHash "sha256:$($hex.ToUpper())") "GitHub's sha256:<HEX> digest is normalized to lowercase hex"
+    Assert-Equal $hex (Get-UpdateExpectedHash $hex) "A bare 64-hex digest is accepted"
+    Assert-Equal "" (Get-UpdateExpectedHash "") "A missing digest yields no hash"
+    Assert-Equal "" (Get-UpdateExpectedHash "sha256:abc") "A truncated digest yields no hash"
+    Assert-Equal "" (Get-UpdateExpectedHash "md5:$hex") "A digest of another algorithm yields no hash"
+
+    # Profile folders with an apostrophe (C:\Users\O'Neil) used to break the hidden helper's syntax.
+    foreach ($user in @("plain", "O'Neil", "D$([char]0x2019)Arc", "a [b] `$c")) {
+        $helper = Get-SelfUpdateHelperScript -NewExe "C:\Users\$user\AppData\Local\SETTDash\runtime\SETTDash_v9.9.9.exe" `
+            -CurrentExe "C:\Users\$user\Desktop\SETTDash.exe" -LogPath "C:\Users\$user\AppData\Local\SETTDash\Backups\updater.log" `
+            -ParentPid 1234 -ExpectedHash $hex
+        $tokens = $null; $parseErrors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($helper, [ref]$tokens, [ref]$parseErrors)
+        Assert-Equal 0 @($parseErrors).Count "Self-update helper parses for profile '$user'"
+        $literals = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object { $_.Value })
+        Assert-True ($literals -contains "C:\Users\$user\Desktop\SETTDash.exe") "Self-update helper keeps the exact exe path for profile '$user'"
+    }
+    $threw = $false
+    try { [void](Get-SelfUpdateHelperScript -NewExe "a" -CurrentExe "b" -LogPath "C:\x\l.log" -ParentPid 1 -ExpectedHash "") } catch { $threw = $true }
+    Assert-True $threw "The self-update helper refuses to be built without a digest"
+
+    function Show-UpdateConfirmDialog { param($CurrentVersion, $NewVersion) $script:DialogShown = $true; return $false }
+    function Invoke-SelfUpdate { $script:SelfUpdateCalled = $true }
+    $release = { param($digest) [pscustomobject]@{ tag_name = "v4.0.8"; html_url = "https://github.com/otaviozanon/SETTDash/releases/tag/v4.0.8"
+        assets = @([pscustomobject]@{ name = "SETTDash.exe"; size = 10; browser_download_url = "https://example.invalid/SETTDash.exe"; digest = $digest }) } }
+
+    $script:DialogShown = $false; $script:SelfUpdateCalled = $false
+    Assert-Equal "nodigest" (Complete-UpdateCheck -Result ([pscustomobject]@{ Release = (& $release ""); Error = "" })) "A release without a digest is refused"
+    Assert-True (-not $script:DialogShown -and -not $script:SelfUpdateCalled) "A release without a digest never reaches the dialog or the installer"
+    Assert-Equal "postponed" (Complete-UpdateCheck -Result ([pscustomobject]@{ Release = (& $release "sha256:$hex"); Error = "" })) "A release with a digest asks the user"
+    Assert-True ($script:DialogShown -and -not $script:SelfUpdateCalled) "Declining the dialog does not install"
+    Assert-Equal "current" (Complete-UpdateCheck -Result ([pscustomobject]@{ Release = [pscustomobject]@{ tag_name = "v4.0.7"; assets = @() }; Error = "" })) "The same version is reported as current"
+    Assert-Equal "noasset" (Complete-UpdateCheck -Result ([pscustomobject]@{ Release = [pscustomobject]@{ tag_name = "v4.0.8"; assets = @() }; Error = "" })) "A release without an exe is reported"
+    Assert-Equal "failed" (Complete-UpdateCheck -Result ([pscustomobject]@{ Release = $null; Error = "timeout" })) "A network error is reported, not thrown"
+    Assert-Equal "failed" (Complete-UpdateCheck -Result $null) "An empty job result is reported, not thrown"
 
     $env:SETTDASH_NO_UPDATE_CHECK = "1"
     $script:LogLines.Clear()

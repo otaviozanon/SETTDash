@@ -63,6 +63,15 @@ try {
         Assert-True ($text.Contains("function $fn")) "WOW64 path helper $fn is included"
     }
 
+    Assert-True ($text.Contains("[xml]`$xaml = @'")) "Main\Layout.xaml is embedded as a literal [xml]`$xaml"
+    $xamlDef = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '[xml]$xaml' }, $true)
+    $layoutParsed = $false
+    if ($xamlDef) {
+        $xamlLiteral = $xamlDef.Right.Find({ param($n) $n -is [System.Management.Automation.Language.StringConstantExpressionAst] }, $true)
+        if ($xamlLiteral) { try { $layoutParsed = $null -ne ([xml]$xamlLiteral.Value) } catch { } }
+    }
+    Assert-True $layoutParsed "The embedded layout parses as XML"
+
     Assert-True ($text.Contains("New-Object System.Collections.Queue")) "Log ring buffer is initialized"
     Assert-True (-not $text.Contains("add_FirstChanceException")) "No FirstChanceException hook (it overflows the compiled host)"
     Assert-True ($text.Contains("add_UnhandledException")) "Unhandled-exception crash hook is wired"

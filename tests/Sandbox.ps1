@@ -620,7 +620,7 @@ function Get-BuildParts {
 # Parts that need a real window/host. Their public functions are stubbed above, or are not
 # reachable from the actions under test.
 $script:SandboxSkipParts = @(
-    "Main\Layout.ps1",
+    "Main\Layout.xaml",
     "Main\Window.ps1",
     "Main\Startup.ps1",
     "Main\TitleBar.ps1",

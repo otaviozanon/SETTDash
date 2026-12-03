@@ -1,0 +1,212 @@
+{
+    "comment":  "Decompressed SHA-256 of every third-party blob under Core/Embed. Checked by tests/Test-StaticGuards.ps1. SettDash.Core.dll is excluded: Build.ps1 regenerates it from Core/Lib.",
+    "files":  [
+                  {
+                      "name":  "JetBrainsMono-Regular.ttf",
+                      "file":  "Core/Embed/Fonts/EmbeddedMonospaceFont.ps1",
+                      "product":  "",
+                      "company":  "",
+                      "version":  "",
+                      "bytes":  273900,
+                      "sha256":  "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
+                  },
+                  {
+                      "name":  "JetBrainsMono-Bold.ttf",
+                      "file":  "Core/Embed/Fonts/EmbeddedMonospaceFont.ps1",
+                      "product":  "",
+                      "company":  "",
+                      "version":  "",
+                      "bytes":  277828,
+                      "sha256":  "5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb"
+                  },
+                  {
+                      "name":  "HidSharp.dll",
+                      "file":  "Core/Embed/Libraries/HidSharp.dll.ps1",
+                      "product":  "HidSharp",
+                      "company":  "Illusory Studios LLC",
+                      "version":  "2.1.0.0",
+                      "bytes":  242608,
+                      "sha256":  "8c58e5fba22acc751032dfe97ce633e4f8a4c96089749bf316d55283b36649c2"
+                  },
+                  {
+                      "name":  "LibreHardwareMonitorLib.dll",
+                      "file":  "Core/Embed/Libraries/LibreHardwareMonitorLib.dll.ps1",
+                      "product":  "LibreHardwareMonitorLib",
+                      "company":  "LibreHardwareMonitorLib",
+                      "version":  "0.9.4.0",
+                      "bytes":  712192,
+                      "sha256":  "a0f2728f1734c236a9d02d9e25a88bc4f8cb7bd1faff1770726beb7af06bf8dc"
+                  },
+                  {
+                      "name":  "SharpGen.Runtime.COM.dll",
+                      "file":  "Core/Embed/Libraries/SharpGen.Runtime.COM.dll.ps1",
+                      "product":  "SharpGen.Runtime.COM",
+                      "company":  "jkoritzinsky",
+                      "version":  "2.0.0.0",
+                      "bytes":  179200,
+                      "sha256":  "352b0b5cba9b860e930fe0e57c3216ad46dcfb0c91b98355368231ec2c7f5aa5"
+                  },
+                  {
+                      "name":  "SharpGen.Runtime.dll",
+                      "file":  "Core/Embed/Libraries/SharpGen.Runtime.dll.ps1",
+                      "product":  "SharpGen.Runtime",
+                      "company":  "jkoritzinsky",
+                      "version":  "2.0.0.0",
+                      "bytes":  86528,
+                      "sha256":  "d3d9437e5b61f7c19aec3e4fe8737c3f180fd9bbf1e3bf8624085fa2995b780c"
+                  },
+                  {
+                      "name":  "System.Memory.dll",
+                      "file":  "Core/Embed/Libraries/System.Memory.dll.ps1",
+                      "product":  "Microsoft® .NET Framework",
+                      "company":  "Microsoft Corporation",
+                      "version":  "4.6.31308.01",
+                      "bytes":  142752,
+                      "sha256":  "11590d8bb3b12f29f4202b3ef8593229a5cd6debb61e76cba9ac5493a82ee382"
+                  },
+                  {
+                      "name":  "System.Numerics.Vectors.dll",
+                      "file":  "Core/Embed/Libraries/System.Numerics.Vectors.dll.ps1",
+                      "product":  "Microsoft® .NET Framework",
+                      "company":  "Microsoft Corporation",
+                      "version":  "4.6.25519.03",
+                      "bytes":  163712,
+                      "sha256":  "2324ee5a35674269225e2aa20957ce8830dbca0cffb918bd593f7a3222dee480"
+                  },
+                  {
+                      "name":  "System.Runtime.CompilerServices.Unsafe.dll",
+                      "file":  "Core/Embed/Libraries/System.Runtime.CompilerServices.Unsafe.dll.ps1",
+                      "product":  "Microsoft® .NET Framework",
+                      "company":  "Microsoft Corporation",
+                      "version":  "4.6.28619.01",
+                      "bytes":  16768,
+                      "sha256":  "bfc8f02a96934786ca5a0514a3b657021c12542e215e94b78fdcc74bfeffe3d3"
+                  },
+                  {
+                      "name":  "Vortice.Direct3D11.dll",
+                      "file":  "Core/Embed/Libraries/Vortice.Direct3D11.dll.ps1",
+                      "product":  "Vortice.Direct3D11",
+                      "company":  "Amer Koleci",
+                      "version":  "2.4.2.0",
+                      "bytes":  346112,
+                      "sha256":  "3d63daa15ab084e18000a87b641f1d978163b428b1fb285767c66e327aeae3d0"
+                  },
+                  {
+                      "name":  "Vortice.DirectX.dll",
+                      "file":  "Core/Embed/Libraries/Vortice.DirectX.dll.ps1",
+                      "product":  "Vortice.DirectX",
+                      "company":  "Amer Koleci",
+                      "version":  "2.4.2.0",
+                      "bytes":  274944,
+                      "sha256":  "b1fb2528c1cd1f981e997287eff74d4ea75828637bd5b20393d19a7461b6c682"
+                  },
+                  {
+                      "name":  "Vortice.DXGI.dll",
+                      "file":  "Core/Embed/Libraries/Vortice.DXGI.dll.ps1",
+                      "product":  "Vortice.DXGI",
+                      "company":  "Amer Koleci",
+                      "version":  "2.4.2.0",
+                      "bytes":  98304,
+                      "sha256":  "8696dcfc767f1459430b8eae992dc19ea082381eecbacc746274ab788c7558bd"
+                  },
+                  {
+                      "name":  "Vortice.Mathematics.dll",
+                      "file":  "Core/Embed/Libraries/Vortice.Mathematics.dll.ps1",
+                      "product":  "Alimer",
+                      "company":  "Amer Koleci and Contributors",
+                      "version":  "1.4.25.54642",
+                      "bytes":  104960,
+                      "sha256":  "0991938bf81512da3530ab26b860393a714d2cb74e897af258b4f9bb82bee7b2"
+                  },
+                  {
+                      "name":  "Autoruns64.exe",
+                      "file":  "Core/Embed/Programs/Autoruns64.exe.ps1",
+                      "product":  "Sysinternals autoruns",
+                      "company":  "Sysinternals - www.sysinternals.com",
+                      "version":  "14.10",
+                      "bytes":  1980352,
+                      "sha256":  "f59056339de56820e57c961d6ddd9032bd78af9f2333797944f4ee57b77ee2ca"
+                  },
+                  {
+                      "name":  "DeviceCleanup.exe",
+                      "file":  "Core/Embed/Programs/DeviceCleanup.exe.ps1",
+                      "product":  "Device Cleanup Tool",
+                      "company":  "Uwe Sieber - www.uwe-sieber.de",
+                      "version":  "1,1,1,0",
+                      "bytes":  60960,
+                      "sha256":  "81fc50303166725bcdfb56141000027a570de9afa8443e1b712afa48c8880d12"
+                  },
+                  {
+                      "name":  "DnsJumper.exe",
+                      "file":  "Core/Embed/Programs/DnsJumper.exe.ps1",
+                      "product":  "",
+                      "company":  "www.sordum.org",
+                      "version":  "2.3.0.0",
+                      "bytes":  912304,
+                      "sha256":  "6fe6bac71a82a58abcb06b0df4a836116543302efe6e076402fa518dfa455baa"
+                  },
+                  {
+                      "name":  "FilterKeysSetter.exe",
+                      "file":  "Core/Embed/Programs/FilterKeysSetter.exe.ps1",
+                      "product":  "FilterKeys Setter",
+                      "company":  "Soarer",
+                      "version":  "1.0.2.0",
+                      "bytes":  167936,
+                      "sha256":  "08594a3e6ddf07d21f1f8392574ecef0c80e2d8b18cfea9f791eaf5977df0ccb"
+                  },
+                  {
+                      "name":  "MSI_util_v3.exe",
+                      "file":  "Core/Embed/Programs/MSI_util_v3.exe.ps1",
+                      "product":  "MSI_util_v3",
+                      "company":  "",
+                      "version":  "3.0.0.0",
+                      "bytes":  46080,
+                      "sha256":  "695800afad96f858a3f291b7df21c16649528f13d39b63fb7c233e5676c8df6f"
+                  },
+                  {
+                      "name":  "OOAPB.exe",
+                      "file":  "Core/Embed/Programs/OOAPB.exe.ps1",
+                      "product":  "O\u0026O AppBuster",
+                      "company":  "O\u0026O Software GmbH",
+                      "version":  "1.4.1345",
+                      "bytes":  2277648,
+                      "sha256":  "053ce0a4f1cddd3bc6eff802cd1e39a2c55a33798e7ed46df902729bb04941c1"
+                  },
+                  {
+                      "name":  "settPowerPlan.pow",
+                      "file":  "Core/Embed/Programs/settPowerPlan.pow.ps1",
+                      "product":  "",
+                      "company":  "",
+                      "version":  "",
+                      "bytes":  16384,
+                      "sha256":  "601f363821b6fdf192e7c4e6d47c9ac208b58135e64767844c1784315005fd97"
+                  },
+                  {
+                      "name":  "sPowers_x64.exe",
+                      "file":  "Core/Embed/Programs/sPowers_x64.exe.ps1",
+                      "product":  "",
+                      "company":  "www.sordum.org",
+                      "version":  "1.3.0.0",
+                      "bytes":  894944,
+                      "sha256":  "457538cbaa218814984399f77072df63774f1d0641f572cce0acb45fee245315"
+                  },
+                  {
+                      "name":  "TimerResolution.exe",
+                      "file":  "Core/Embed/Programs/TimerResolution.exe.ps1",
+                      "product":  "TimerResolution Application",
+                      "company":  "",
+                      "version":  "1, 2, 0, 1",
+                      "bytes":  32768,
+                      "sha256":  "8a0c6871ec6e09e4193f537884111006a947d7b3e9260110907777d0c4dd68d3"
+                  },
+                  {
+                      "name":  "vibranceGUI.exe",
+                      "file":  "Core/Embed/Programs/vibranceGUI.exe.ps1",
+                      "product":  "vibrance.GUI",
+                      "company":  "juvlarN",
+                      "version":  "2.3.1.1",
+                      "bytes":  794624,
+                      "sha256":  "1cbaa4d4c817743a7ec88bdc3f8d15200e543a86e0b3374c6d05a15a0762970f"
+                  }
+              ]
+}

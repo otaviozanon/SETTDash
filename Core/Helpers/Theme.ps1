@@ -1,7 +1,7 @@
 # ================================================
 #region THEME SYSTEM
 # Defines the available visual themes and applies them by writing SolidColorBrush/FontFamily/
-# CornerRadius values into $Window.Resources. All colors in Layout.ps1 are bound via
+# CornerRadius values into $Window.Resources. All colors in Layout.xaml are bound via
 # {DynamicResource ...}, so updating a resource here repaints every already-rendered control
 # immediately - no page reload needed.
 # ================================================

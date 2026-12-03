@@ -4,7 +4,10 @@
 Set-GuiTheme (Get-GuiThemePref)
 $Script:CurrentLanguage = Get-GuiLanguagePref
 
-Write-GuiLog (T "SETT OPTIMIZER Dashboard v4.0.0 - Ready") "INFO"
+$txtAppVersion = $Window.FindName("txtAppVersion")
+if ($txtAppVersion) { $txtAppVersion.Text = "Dashboard v$Script:AppVersion" }
+
+Write-GuiLog ((T "SETT OPTIMIZER Dashboard v{0} - Ready") -f $Script:AppVersion) "INFO"
 Write-GuiLog (T "Select a category from the sidebar to begin") "INFO"
 $sysInfo = Get-SystemInfo
 

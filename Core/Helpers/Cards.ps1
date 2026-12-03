@@ -500,7 +500,7 @@ function Add-GuiPageSearchHeader {
 function Add-GuiInfoCard {
     param([string]$Title, [string]$Icon = "&#xE90F;", [string]$AccentColor = "Brush_AccentWarm", [array]$Rows = @())
     $card = New-Object System.Windows.Controls.Border
-    # InfoCardStyle (no hover-grow animation) - see Main/Layout.ps1 comment. These cards are
+    # InfoCardStyle (no hover-grow animation) - see Main/Layout.xaml comment. These cards are
     # read-only and the hover-grow Margin animation could shift text wrapping on long rows.
     $cardStyle = $Window.FindResource("InfoCardStyle"); if ($cardStyle) { $card.Style = $cardStyle }
     $card.Padding = "12"
@@ -603,7 +603,7 @@ function Add-GuiBenchDurationPicker {
     return $state
 }
 
-# Creates a theme-aware ComboBox using ThemedComboBoxStyle (Main/Layout.ps1), which fully replaces the
+# Creates a theme-aware ComboBox using ThemedComboBoxStyle (Main/Layout.xaml), which fully replaces the
 # default WPF ComboBox chrome (toggle button + popup) so it actually follows the active theme via
 # DynamicResource, same as every other styled control in the app - for use as a dropdown alternative to
 # the pill-button pickers above (e.g. BenchGpu.ps1's test type/length selectors). Caller still adds
@@ -851,7 +851,7 @@ function Show-GuiCategoryDetailPage {
     $pnlContent.AddChild($optCard)
 
     # NOTE: no inner ScrollViewer here on purpose. $pnlContent (the whole page) already scrolls
-    # via the outer ScrollViewer in Main/Layout.ps1. A nested ScrollViewer here would swallow
+    # via the outer ScrollViewer in Main/Layout.xaml. A nested ScrollViewer here would swallow
     # mouse-wheel events while the cursor is over this card - even when its own content fits and
     # there's nothing to scroll internally - blocking the page scroll (known WPF nested-ScrollViewer
     # behavior), so the detail card is just a plain panel and scrolls together with the rest of the page.

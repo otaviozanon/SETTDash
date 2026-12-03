@@ -1,12 +1,13 @@
 name: Tests
 
-# Pull requests and non-main branches. main is covered by release.yml, which runs this same suite as
-# a gate before it versions, tags or publishes anything.
+# Pull requests and non-main branches. main is covered by release.yml, which calls this same
+# workflow (workflow_call) as a gate before it versions, tags or publishes anything.
 on:
   pull_request:
   push:
     branches-ignore: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Run test suite
         shell: pwsh
@@ -26,7 +27,7 @@ jobs:
 
       - name: Upload smoke artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: smoke-artifacts
           path: |

@@ -200,6 +200,7 @@ $sweepExclusions = @(
     'Get-DiskBenchmarkResult', 'Get-Disk4kRandomResult',     # real GBs of disk I/O
     'Get-DiskQueueDepthResult',
     'Invoke-SelfUpdate',                                     # opens a WPF progress dialog
+    'Invoke-CheckForUpdates',                                # real runspace + DispatcherTimer (Complete-UpdateCheck: Test-Settings)
     'Watch-PawnIOInstallResult',                             # needs DispatcherTimer + a real window
     'Show-PawnIOInstallPrompt',
     'Invoke-SettCoreBuild'                                   # Build.ps1 tooling, never loaded at runtime
@@ -211,7 +212,7 @@ $sweepExclusions = @(
 $sweepAllowsErrors = @(
     'Invoke-InstallWingetApp', 'Invoke-InstallRemoteScript',
     'Invoke-PlaybookAME', 'Invoke-PlaybookAtlasOS', 'Invoke-PlaybookFSOSX', 'Invoke-PlaybookReviOS',
-    'Invoke-CheckForUpdates', 'Invoke-FullAutoOptimize',
+    'Invoke-FullAutoOptimize',
     'Invoke-CopySettUtility', 'Invoke-RunAllPrograms',
     'Invoke-DownloadLatestRelease', 'Invoke-DownloadDirectFile', 'Invoke-DownloadTechPowerUpApp'
 )
@@ -473,5 +474,33 @@ try { & 'Invoke-NetworkOptimize' | Out-Null } catch { }
 $nicJournal = @(Get-SandboxJournal -Op 'Set-NetAdapterAdvancedProperty')
 Stop-Sandbox
 Write-Host ("         Invoke-NetworkOptimize journaled {0} NIC property change(s)" -f $nicJournal.Count) -ForegroundColor DarkGray
+
+# ---------------------------------------------------------------------------------------------
+# 7. Remote content guards
+# ---------------------------------------------------------------------------------------------
+
+Write-Section "Test-Actions: remote content guards"
+
+Assert-True ([string]$Script:SettUtilityCommit -match '^[0-9a-f]{40}$') "SETT UTILITY download is pinned to a commit" ([string]$Script:SettUtilityCommit)
+Assert-True ([string]$Script:SettUtilitySha256 -match '^[0-9a-f]{64}$') "SETT UTILITY download has an expected SHA-256" ([string]$Script:SettUtilitySha256)
+$utilText = (Get-Command Invoke-CopySettUtility).Definition
+Assert-True ($utilText -notmatch 'settUtility/main/') "SETT UTILITY download does not follow a moving branch"
+Assert-True ($utilText -match 'Get-FileHash') "SETT UTILITY download is hashed before extraction"
+
+foreach ($case in @(
+    @{ Url = 'https://fsosx.com/files/FSOS-X.apbx';                                   Ok = $true },
+    @{ Url = 'https://cdn.fsosx.com/FSOS-X.apbx';                                     Ok = $true },
+    @{ Url = 'https://github.com/x/y/releases/download/v1/p.apbx';                    Ok = $true },
+    @{ Url = 'https://objects.githubusercontent.com/p.apbx';                          Ok = $true },
+    @{ Url = 'http://fsosx.com/FSOS-X.apbx';                                          Ok = $false },
+    @{ Url = 'https://fsosx.com.evil.example/FSOS-X.apbx';                            Ok = $false },
+    @{ Url = 'https://evilfsosx.com/FSOS-X.apbx';                                     Ok = $false },
+    @{ Url = 'C:\Windows\System32\cmd.exe';                                           Ok = $false },
+    @{ Url = 'file:///C:/Windows/System32/cmd.exe';                                   Ok = $false },
+    @{ Url = '';                                                                      Ok = $false }
+)) {
+    Assert-Equal $case.Ok (Test-PlaybookUrl $case.Url) "Playbook link allow-list: '$($case.Url)'"
+}
+
 
 Complete-Tests "Test-Actions"

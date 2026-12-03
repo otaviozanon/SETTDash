@@ -14,10 +14,81 @@ function Get-UpdateAvailability {
     return $tag
 }
 
-# Used by: Startup (checks GitHub for a newer release every launch)
-# Compares $Script:AppVersion against the latest GitHub release tag for
-# otaviozanon/SETTDash. If a newer .exe is published, asks the user for
-# confirmation (MessageBox Yes/No) before handing off to Invoke-SelfUpdate.
+# GitHub's asset.digest is "sha256:<hex>" (and is absent on older releases). Returns the lowercase
+# 64-hex digest, or "" when it is missing or malformed. Pure so tests can exercise it.
+function Get-UpdateExpectedHash {
+    param([string]$Digest)
+    if ([string]$Digest -match '^(?:sha256:)?([0-9A-Fa-f]{64})$') { return $Matches[1].ToLower() }
+    return ""
+}
+
+# Wraps $Value in a single-quoted PowerShell literal. PowerShell also treats the typographic quotes
+# U+2018..U+201B as single quotes, so those are doubled too.
+function ConvertTo-PsSingleQuoted {
+    param([string]$Value)
+    return "'" + ([string]$Value -replace "[\u2018\u2019\u201A\u201B']", '$0$0') + "'"
+}
+
+# Source of the detached helper that replaces the running exe once this process exits. Every path
+# is passed through ConvertTo-PsSingleQuoted: a profile folder such as C:\Users\O'Neil used to
+# break the helper's syntax, and it runs hidden, so the update failed with no trace.
+function Get-SelfUpdateHelperScript {
+    param([string]$NewExe, [string]$CurrentExe, [string]$LogPath, [int]$ParentPid, [string]$ExpectedHash)
+    if ($ExpectedHash -notmatch '^[0-9a-f]{64}$') { throw "Get-SelfUpdateHelperScript: a lowercase SHA-256 hex digest is required" }
+    $qNew = ConvertTo-PsSingleQuoted $NewExe
+    $qCur = ConvertTo-PsSingleQuoted $CurrentExe
+    $qLog = ConvertTo-PsSingleQuoted $LogPath
+    $qLogDir = ConvertTo-PsSingleQuoted (Split-Path $LogPath -Parent)
+    return @"
+`$ErrorActionPreference = 'Stop'
+New-Item -Path $qLogDir -ItemType Directory -Force | Out-Null
+function Write-UpdLog { param(`$m) try { Add-Content -Path $qLog -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + `$m) -Encoding UTF8 } catch {} }
+try { Wait-Process -Id $ParentPid -Timeout 15 } catch {}
+Start-Sleep -Seconds 1
+# Re-verify the downloaded file right before it replaces the running exe.
+try { `$srcHash = (Get-FileHash -LiteralPath $qNew -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower() }
+catch { Write-UpdLog ('SOURCE HASH ERROR: ' + `$_.Exception.Message); exit 1 }
+if (`$srcHash -ne '$ExpectedHash') { Write-UpdLog 'SOURCE HASH MISMATCH - aborting'; exit 1 }
+# Copy with retries: the just-exited exe can remain briefly locked by AV/indexer.
+`$copied = `$false
+for (`$i = 0; `$i -lt 20 -and -not `$copied; `$i++) {
+  try {
+    Copy-Item -LiteralPath $qNew -Destination $qCur -Force -ErrorAction Stop
+    `$copied = `$true
+    Write-UpdLog 'COPY OK'
+  } catch {
+    Write-UpdLog ("COPY RETRY " + (`$i + 1) + ": " + `$_.Exception.Message)
+    Start-Sleep -Milliseconds 500
+  }
+}
+if (-not `$copied) {
+  Write-UpdLog 'COPY FAILED - aborting relaunch'
+  exit 1
+}
+# What landed on disk is what gets relaunched: a partial copy would break the app silently.
+try { `$dstHash = (Get-FileHash -LiteralPath $qCur -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower() }
+catch { Write-UpdLog ('DEST HASH ERROR: ' + `$_.Exception.Message); exit 1 }
+if (`$dstHash -ne '$ExpectedHash') { Write-UpdLog 'DEST HASH MISMATCH - aborting relaunch'; exit 1 }
+try { Start-Process -FilePath $qCur; Write-UpdLog 'RELAUNCH OK' } catch { Write-UpdLog ('RELAUNCH FAILED: ' + `$_.Exception.Message) }
+Remove-Item -LiteralPath $qNew -Force -ErrorAction SilentlyContinue
+"@
+}
+
+# Network half of the update check. Runs inside a background runspace (Invoke-CheckForUpdates), so
+# it must not touch WPF or any $Script: state.
+function Get-LatestReleaseInfo {
+    param([string]$RepoOwner, [string]$RepoName, [string]$AppVersion)
+    # .NET Framework (the host WinPS 5.1 the compiled exe runs on) defaults to older TLS;
+    # GitHub API/objects require TLS 1.2 or the asset download aborts mid-transfer.
+    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+    $apiUrl = "https://api.github.com/repos/$RepoOwner/$RepoName/releases/latest"
+    $headers = @{ "User-Agent" = "SETTDash/$AppVersion" }
+    return Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 10
+}
+
+# Used by: Startup (checks GitHub for a newer release every launch), Settings ("Check for Updates Now")
+# The GitHub request runs in a background runspace so a slow or missing network never holds the
+# window; Complete-UpdateCheck handles the answer on the UI thread.
 function Invoke-CheckForUpdates {
     param(
         [string]$RepoOwner = "otaviozanon",
@@ -25,42 +96,68 @@ function Invoke-CheckForUpdates {
     )
     # Unattended runs (tests\Test-Smoke.ps1 walks every page in the compiled exe) must not depend on
     # GitHub state: when a release newer than the local build exists, the "update available" dialog
-    # below is a blocking modal with nobody to answer it, so the whole sweep hangs until the test
+    # is a blocking modal with nobody to answer it, so the whole sweep hangs until the test
     # times out. The switch skips only this check - nothing else in the app behaves differently.
     if ($env:SETTDASH_NO_UPDATE_CHECK -eq '1') { return }
     Write-GuiLog (T "Checking for updates...") "STEP"
     try {
-        # .NET Framework (the host WinPS 5.1 the compiled exe runs on) defaults to older TLS;
-        # GitHub API/objects require TLS 1.2 or the asset download aborts mid-transfer.
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
-        $apiUrl = "https://api.github.com/repos/$RepoOwner/$RepoName/releases/latest"
-        $headers = @{ "User-Agent" = "SETTDash/$Script:AppVersion" }
-        $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 10
-
-        $latestTag = Get-UpdateAvailability -CurrentVersion $Script:AppVersion -LatestTag ([string]$release.tag_name)
-        if (-not $latestTag) {
-            # Either this build is current, or a tag/version string could not be parsed.
-            Write-GuiLog ((T "SETTDash is up to date (v{0})") -f $Script:AppVersion) "OK"
-            return
-        }
-
-        Write-GuiLog ((T "Update available: v{0} (current v{1})") -f $latestTag, $Script:AppVersion) "WARN"
-        $asset = $release.assets | Where-Object { $_.name -like "*.exe" } | Select-Object -First 1
-        if (-not $asset) { Write-GuiLog (T "No .exe asset found in latest release") "ERR"; return }
-
-        if (-not (Show-UpdateConfirmDialog -CurrentVersion $Script:AppVersion -NewVersion $latestTag)) {
-            Write-GuiLog (T "Update postponed by user") "INFO"
-            return
-        }
-
-        Invoke-SelfUpdate -DownloadUrl $asset.browser_download_url -NewVersion $latestTag -ExpectedSize ([long]$asset.size) -ExpectedSha256 ([string](Get-SafeProp $asset 'digest'))
+        # -Detached: the startup check is started before the default page loads, and loading a page
+        # cancels the page-owned jobs (Clear-GuiContent).
+        [void](Start-GuiBackgroundJob -Name (T "Update check") -Detached -Functions @('Get-LatestReleaseInfo') `
+            -Arguments @{ UpdateRepoOwner = $RepoOwner; UpdateRepoName = $RepoName } `
+            -Work {
+                try {
+                    [pscustomobject]@{ Release = (Get-LatestReleaseInfo -RepoOwner $Script:UpdateRepoOwner -RepoName $Script:UpdateRepoName -AppVersion $Script:AppVersion); Error = "" }
+                } catch {
+                    [pscustomobject]@{ Release = $null; Error = $_.Exception.Message }
+                }
+            } `
+            -OnDone { param($result) [void](Complete-UpdateCheck -Result (@($result) | Select-Object -First 1)) })
     } catch {
         Write-GuiLog ((T "Update check failed: {0}") -f $_) "WARN"
     }
 }
 
+# UI half of the update check: compares $Script:AppVersion against the release returned by
+# Get-LatestReleaseInfo. If a newer .exe with a valid SHA-256 digest is published, asks the user
+# for confirmation before handing off to Invoke-SelfUpdate. Returns what it decided (for tests).
+function Complete-UpdateCheck {
+    param($Result)
+    if (-not $Result) { Write-GuiLog ((T "Update check failed: {0}") -f (T "no response")) "WARN"; return "failed" }
+    if ([string](Get-SafeProp $Result 'Error')) { Write-GuiLog ((T "Update check failed: {0}") -f $Result.Error) "WARN"; return "failed" }
+    $release = Get-SafeProp $Result 'Release'
+
+    $latestTag = Get-UpdateAvailability -CurrentVersion $Script:AppVersion -LatestTag ([string](Get-SafeProp $release 'tag_name'))
+    if (-not $latestTag) {
+        # Either this build is current, or a tag/version string could not be parsed.
+        Write-GuiLog ((T "SETTDash is up to date (v{0})") -f $Script:AppVersion) "OK"
+        return "current"
+    }
+
+    Write-GuiLog ((T "Update available: v{0} (current v{1})") -f $latestTag, $Script:AppVersion) "WARN"
+    $asset = @(Get-SafeProp $release 'assets') | Where-Object { $_ -and [string](Get-SafeProp $_ 'name') -like "*.exe" } | Select-Object -First 1
+    if (-not $asset) { Write-GuiLog (T "No .exe asset found in latest release") "ERR"; return "noasset" }
+
+    # The exe is run elevated right after the update, so it is never installed unverified.
+    $expectedHash = Get-UpdateExpectedHash ([string](Get-SafeProp $asset 'digest'))
+    if (-not $expectedHash) {
+        Write-GuiLog (T "Update: release publishes no valid SHA-256 digest - automatic install refused") "ERR"
+        $page = [string](Get-SafeProp $release 'html_url')
+        if ($page) { Write-GuiLog ((T "Download it manually from {0}") -f $page) "INFO" }
+        return "nodigest"
+    }
+
+    if (-not (Show-UpdateConfirmDialog -CurrentVersion $Script:AppVersion -NewVersion $latestTag)) {
+        Write-GuiLog (T "Update postponed by user") "INFO"
+        return "postponed"
+    }
+
+    Invoke-SelfUpdate -DownloadUrl $asset.browser_download_url -NewVersion $latestTag -ExpectedSize ([long](Get-SafeProp $asset 'size')) -ExpectedSha256 $expectedHash
+    return "installing"
+}
+
 # Shared XAML snippet used by both update popups: dark card with a custom
-# title bar (matches Main\Layout.ps1 palette/typography) instead of the
+# title bar (matches Main\Layout.xaml palette/typography) instead of the
 # native Windows chrome. {0}=width {1}=title {2}=extra body XAML
 function script:Get-UpdatePopupXaml {
     param([int]$Width, [string]$Title, [string]$BodyXaml, [bool]$ShowCloseButton = $true)
@@ -245,32 +342,36 @@ function Show-UpdateConfirmDialog {
     return $state.Confirmed
 }
 
-# Used by: Invoke-CheckForUpdates
+# Used by: Complete-UpdateCheck
 # Shows a styled progress popup (matches dashboard look) while downloading the
-# new .exe to %TEMP%\SETTDash. On success, writes an "update applied" marker
+# new .exe to $Script:TempDir. On success, writes an "update applied" marker
 # (read back by Show-UpdateAppliedNotice on next launch), spawns a detached
 # helper PowerShell process that waits for this process to exit, overwrites
 # the current executable in place, relaunches it, and cleans up after itself.
 function Invoke-SelfUpdate {
     param([string]$DownloadUrl, [string]$NewVersion, [long]$ExpectedSize = 0, [string]$ExpectedSha256 = "")
-    # GitHub's asset.digest is "sha256:<hex>" (and is absent on older releases). The exe is run
-    # elevated right after this, so a truncated/corrupted download must never be launched: only a
-    # full 64-hex digest is accepted, anything else disables the check and is logged loudly.
-    if ($ExpectedSha256 -match '^(?:sha256:)?([0-9A-Fa-f]{64})$') {
-        $expectedHash = $Matches[1].ToLower()
-    } else {
-        $expectedHash = ""
-        if ($ExpectedSha256) { Write-GuiLog ((T "Update: unusable digest '{0}' - integrity check disabled") -f $ExpectedSha256) "WARN" }
-        else { Write-GuiLog (T "Update: release publishes no SHA-256 digest - integrity check unavailable") "WARN" }
+    # The exe is run elevated right after this, so a truncated/corrupted/unverifiable download must
+    # never be launched: without a full 64-hex digest the update is refused.
+    $expectedHash = Get-UpdateExpectedHash $ExpectedSha256
+    if (-not $expectedHash) {
+        Write-GuiLog (T "Update: release publishes no valid SHA-256 digest - automatic install refused") "ERR"
+        return
     }
     # Plain local (NOT $Script:) values used inside the ContentRendered closure below:
     # 'Script: variables are not readable there - that scope expression resolves against
     # the closure MODULE's script scope (null), which corrupted 'Join-Path' with
     # "Cannot bind argument to parameter 'Path' because it is null".
     $tempDir = $Script:TempDir
+    $trayIcon = Get-Variable -Name TrayIcon -Scope Script -ValueOnly -ErrorAction SilentlyContinue
 
     $currentExe = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
     $newExe = Join-Path $tempDir "SETTDash_v$NewVersion.exe"
+    $logPath = Join-Path $env:LOCALAPPDATA "SETTDash\Backups\updater.log"
+    # The helper is passed to powershell.exe as -EncodedCommand instead of being written to a
+    # .ps1 next to the downloaded exe: a script file in a user-writable folder could be edited
+    # between the write and the launch, and then it would run with the old process gone.
+    $updaterScript = Get-SelfUpdateHelperScript -NewExe $newExe -CurrentExe $currentExe -LogPath $logPath `
+        -ParentPid ([System.Diagnostics.Process]::GetCurrentProcess().Id) -ExpectedHash $expectedHash
 
     $t = Get-CurrentThemeColors
     $body = @"
@@ -319,11 +420,9 @@ function Invoke-SelfUpdate {
                 try { $wc2.DownloadFile([Uri]$DownloadUrl, $newExe) } catch { throw } finally { $wc2.Dispose() }
                 $got = (Get-Item $newExe -ErrorAction Stop).Length
                 if ($ExpectedSize -gt 0 -and $got -ne $ExpectedSize) { throw "incomplete download ($got / $ExpectedSize bytes)" }
-                if ($expectedHash) {
-                    $actual = (Get-FileHash -Path $newExe -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
-                    if ($actual -ne $expectedHash) { throw "SHA-256 mismatch (expected $expectedHash, got $actual)" }
-                    Write-GuiLog (T "Update: SHA-256 verified") "OK"
-                }
+                $actual = (Get-FileHash -LiteralPath $newExe -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower()
+                if ($actual -ne $expectedHash) { throw "SHA-256 mismatch (expected $expectedHash, got $actual)" }
+                Write-GuiLog (T "Update: SHA-256 verified") "OK"
                 $ok = $true
                 break
             } catch {
@@ -346,48 +445,6 @@ function Invoke-SelfUpdate {
             $markerPath = Join-Path $tempDir "update_applied.txt"
             Set-Content -Path $markerPath -Value $NewVersion -Encoding UTF8 -Force
 
-            $currentPid = [System.Diagnostics.Process]::GetCurrentProcess().Id
-            $logPath = Join-Path $env:LOCALAPPDATA "SETTDash\Backups\updater.log"
-            # The helper is passed to powershell.exe as -EncodedCommand instead of being written to a
-            # .ps1 next to the downloaded exe: a script file in a user-writable folder could be edited
-            # between the write and the launch, and then it would run with the old process gone.
-            $updaterScript = @"
-`$ErrorActionPreference = 'Stop'
-New-Item -Path '$(Split-Path $logPath -Parent)' -ItemType Directory -Force | Out-Null
-function Write-UpdLog { param(`$m) try { Add-Content -Path '$logPath' -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + `$m) -Encoding UTF8 } catch {} }
-try { Wait-Process -Id $currentPid -Timeout 15 } catch {}
-Start-Sleep -Seconds 1
-# Re-verify the downloaded file right before it replaces the running exe.
-if ('$expectedHash') {
-  try { `$srcHash = (Get-FileHash -Path '$newExe' -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower() }
-  catch { Write-UpdLog ('SOURCE HASH ERROR: ' + `$_.Exception.Message); exit 1 }
-  if (`$srcHash -ne '$expectedHash') { Write-UpdLog 'SOURCE HASH MISMATCH - aborting'; exit 1 }
-}
-# Copy with retries: the just-exited exe can remain briefly locked by AV/indexer.
-`$copied = `$false
-for (`$i = 0; `$i -lt 20 -and -not `$copied; `$i++) {
-  try {
-    Copy-Item -Path '$newExe' -Destination '$currentExe' -Force -ErrorAction Stop
-    `$copied = `$true
-    Write-UpdLog 'COPY OK'
-  } catch {
-    Write-UpdLog ("COPY RETRY " + (`$i + 1) + ": " + `$_.Exception.Message)
-    Start-Sleep -Milliseconds 500
-  }
-}
-if (-not `$copied) {
-  Write-UpdLog 'COPY FAILED - aborting relaunch'
-  exit 1
-}
-# What landed on disk is what gets relaunched: a partial copy would break the app silently.
-if ('$expectedHash') {
-  try { `$dstHash = (Get-FileHash -Path '$currentExe' -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower() }
-  catch { Write-UpdLog ('DEST HASH ERROR: ' + `$_.Exception.Message); exit 1 }
-  if (`$dstHash -ne '$expectedHash') { Write-UpdLog 'DEST HASH MISMATCH - aborting relaunch'; exit 1 }
-}
-try { Start-Process -FilePath '$currentExe'; Write-UpdLog 'RELAUNCH OK' } catch { Write-UpdLog ('RELAUNCH FAILED: ' + `$_.Exception.Message) }
-Remove-Item -Path '$newExe' -Force -ErrorAction SilentlyContinue
-"@
             $encodedUpdater = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($updaterScript))
             Start-Process -FilePath "powershell.exe" -ArgumentList @(
                 "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", $encodedUpdater
@@ -400,8 +457,9 @@ Remove-Item -Path '$newExe' -Force -ErrorAction SilentlyContinue
 
         Start-Sleep -Milliseconds 800
         $pw.Close()
-        # Called before $Window.ShowDialog() during startup, so just terminate the
-        # process outright rather than closing an unshown Window (Close() would throw).
+        # Terminate outright: closing the main window would go through its Closing handler, which
+        # hides to the tray instead of exiting when "Minimize to tray" is on.
+        if ($trayIcon) { try { $trayIcon.Visible = $false; $trayIcon.Dispose() } catch {} }
         [System.Environment]::Exit(0)
     }.GetNewClosure())
 

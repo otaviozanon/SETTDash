@@ -402,7 +402,7 @@ function Show-PageYourPCSensors {
     # DataGrid has its own internal ScrollViewer, which swallows mouse-wheel input even when the
     # cursor is just hovering a row (not over its own scrollbar) - that's the "can't scroll the page
     # while a card/control is selected/hovered" bug. Forward unhandled wheel ticks up to the outer
-    # page ScrollViewer (Main/Layout.ps1's pnlContent host) instead of letting the DataGrid eat them.
+    # page ScrollViewer (Main/Layout.xaml's pnlContent host) instead of letting the DataGrid eat them.
     $grid.Add_PreviewMouseWheel({
         param($s, $e)
         if ($e.Handled) { return }

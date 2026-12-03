@@ -102,6 +102,20 @@ function Invoke-PlaybookAtlasOS {
 # ================================================
 #region 4. PLAYBOOK - FSOS-X
 # ================================================
+# A link scraped from a web page is handed to Start-Process, which runs elevated: only an https
+# URL on the playbook's own site or GitHub is accepted.
+function Test-PlaybookUrl {
+    param([string]$Url)
+    $uri = $null
+    if (-not [System.Uri]::TryCreate([string]$Url, [System.UriKind]::Absolute, [ref]$uri)) { return $false }
+    if ($uri.Scheme -ne 'https') { return $false }
+    $hostName = $uri.Host.ToLowerInvariant()
+    foreach ($allowed in @('fsosx.com', 'github.com', 'githubusercontent.com')) {
+        if ($hostName -eq $allowed -or $hostName.EndsWith('.' + $allowed)) { return $true }
+    }
+    return $false
+}
+
 # Used by: Playbooks ("Download FSOS-X")
 function Invoke-PlaybookFSOSX {
     Set-GuiProgress 20 "Scraping FSOS-X for latest playbook..."
@@ -124,6 +138,11 @@ function Invoke-PlaybookFSOSX {
             }
         }
     } catch { Write-GuiLog ((T "Failed to scrape FSOSX: {0}") -f $_) "WARN" }
+    if ($url -and -not (Test-PlaybookUrl $url)) {
+        Write-GuiLog ((T "Ignoring untrusted playbook link: {0}") -f $url) "WARN"
+        Write-GuiLog (T "Opening the FSOS-X website instead") "INFO"
+        $url = $siteUrl
+    }
     if ($url) {
         Set-GuiProgress 80 "Opening browser..."
         Write-GuiLog (T "Opening FSOS-X playbook in browser...") "STEP"

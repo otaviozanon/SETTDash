@@ -108,7 +108,7 @@ function Invoke-SettCoreBuild {
 Invoke-SettCoreBuild
 
 # Load order (dependencies must come before whoever uses them):
-#   1. Main/Layout.ps1            - visual definition (XAML) of the dashboard
+#   1. Main/Layout.xaml           - visual definition (XAML) of the dashboard, embedded as [xml]$xaml
 #   1a. Core/Embed/EmbeddedProgramsCore.ps1 - initializes $Script:EmbeddedPrograms and Extract-EmbeddedPrograms
 #   1a. Core/Embed/Programs/*.ps1           - one file per embedded binary (base64/GZip)
 #   1b. Main/Window.ps1            - initial setup, XAML parser (defines $Window, $txtLog, $Script:TempDir)
@@ -121,7 +121,7 @@ Invoke-SettCoreBuild
 #   8. Main/TitleBar.ps1           - custom title bar events (close/min/max/drag)
 #   9. Main/Startup.ps1            - application startup
 $parts = @(
-    "Main\Layout.ps1",
+    "Main\Layout.xaml",
     "Core\Embed\EmbeddedProgramsCore.ps1",
     "Core\Embed\Programs\Autoruns64.exe.ps1",
     "Core\Embed\Programs\DeviceCleanup.exe.ps1",
@@ -241,7 +241,18 @@ $parts = @(
 $output = foreach ($part in $parts) {
     $path = Join-Path $root $part
     if (-not (Test-Path $path)) { throw "File not found: $path" }
-    Get-Content -Path $path -Encoding UTF8
+    $lines = Get-Content -Path $path -Encoding UTF8
+    if ($part -like "*.xaml") {
+        # A single-quoted here-string ends at the first line that starts with '@.
+        if (@($lines | Where-Object { $_ -match "^'@" }).Count -gt 0) { throw "$part contains a line starting with '@" }
+        "#region XAML DASHBOARD LAYOUT ($part)"
+        "[xml]`$xaml = @'"
+        $lines
+        "'@"
+        "#endregion"
+    } else {
+        $lines
+    }
 }
 
 # Version is injected here, not edited in the sources: the release workflow computes it from the

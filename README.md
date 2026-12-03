@@ -58,7 +58,7 @@ Nothing is written under `%TEMP%`: the app cleans that folder while it is still 
 
 ```
 Build.ps1              concatenates the sources into SETTDash.ps1
-Main/                  XAML layout, window, title bar, startup sequence
+Main/                  XAML layout (Layout.xaml), window, title bar, startup sequence
 Sidebar/               sidebar wiring and one file per page
 Core/Helpers/          logging, theme, navigation, cards, background jobs, updater
 Core/Actions/          scan/apply/revert functions (clean, tweaks, benchmarks, ...)
@@ -72,7 +72,8 @@ tests/                 one test suite per concern, orchestrated by Run-All.ps1
 
 - No kernel driver is bundled. CPU/GPU sensors use the signed PawnIO driver, installed separately through winget only if the user accepts the prompt.
 - The app does not collect telemetry.
-- The updater verifies the SHA-256 digest published by GitHub when it is available and refuses a download that does not match.
+- The updater verifies the SHA-256 digest published by GitHub and refuses a download that does not match. A release without a valid digest is never installed automatically. The check runs in the background, so a missing network does not delay the window.
+- Embedded third-party tools and libraries are pinned by SHA-256 in `Core/Embed/manifest.json` (checked by the test suite).
 
 ## Contributing
 

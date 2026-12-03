@@ -63,7 +63,9 @@ function Start-GuiBackgroundJob {
         [string]$Name = "Background job",
         # Values the worker needs but that are not $Script: variables (a page's local selection
         # list, a resolved exe path). They are injected as script-scope variables in the runspace.
-        [hashtable]$Arguments = @{}
+        [hashtable]$Arguments = @{},
+        # Not owned by a page: Clear-GuiContent (page navigation) does not cancel it.
+        [switch]$Detached
     )
 
     # T() has no verb-noun name, so the dependency scanner below cannot find it; it is bundled
@@ -130,7 +132,7 @@ function Set-NavStatus { param([string]$Name, [bool]$Applied) [void]$Script:BgNa
         OnDone     = $OnDone
     }
     $state.Handle = $shell.BeginInvoke()
-    [void]$Script:ActiveGuiJobs.Add($state)
+    if (-not $Detached) { [void]$Script:ActiveGuiJobs.Add($state) }
     if ($Button) { $Button.Content = T "Cancel" }
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer

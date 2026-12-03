@@ -1,5 +1,4 @@
-#region XAML DASHBOARD LAYOUT
-[xml]$xaml = @"
+<!-- Dashboard layout. Build.ps1 embeds this file as [xml]$xaml (literal here-string, no interpolation). -->
 <Window
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -1037,7 +1036,7 @@
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <TextBlock Text="SETT OPTIMIZER" Foreground="{DynamicResource Brush_TextPrimary}"
                                            FontSize="13" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Dashboard v4.0.0" Foreground="{DynamicResource Brush_TextMuted}"
+                                <TextBlock x:Name="txtAppVersion" Text="Dashboard v4.0.0" Foreground="{DynamicResource Brush_TextMuted}"
                                            FontSize="10" Margin="0,2,0,0" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </StackPanel>
@@ -1410,5 +1409,3 @@
     </Grid>
 
 </Window>
-"@
-#endregion
