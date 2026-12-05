@@ -78,10 +78,42 @@ function Initialize-Vortice3D {
     }
 }
 
+# LibreHardwareMonitor 0.9.4 (Ring0.GetFilePath) writes its kernel driver next to the running
+# executable (Path.ChangeExtension(MainModule.FileName, ".sys")) whenever that folder is writable.
+# A directory at that exact path makes its "can I create this file?" check fail, so the driver
+# falls back to the folder the library was extracted to (%LOCALAPPDATA%\SETTDash\runtime) instead
+# of the user's Desktop or program folder. The placeholder only exists during Open().
+function Lock-LhmDriverPath {
+    param([string]$Dir)
+    if (-not $Dir) { return $null }
+    $path = Join-Path $Dir "SETTDash.sys"
+    # A driver file left behind by an older build/crash would block the directory; it is not
+    # loaded at this point (nothing opened it yet in this process).
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        try { Remove-Item -LiteralPath $path -Force -ErrorAction Stop } catch { return $null }
+    }
+    try {
+        New-Item -Path $path -ItemType Directory -Force -ErrorAction Stop | Out-Null
+        return $path
+    } catch { return $null }
+}
+
+function Unlock-LhmDriverPath {
+    param([string]$Path)
+    if (-not $Path) { return }
+    try { Remove-Item -LiteralPath $Path -Force -Recurse -ErrorAction Stop } catch {}
+}
+
 # Used by: Show-PageYourPCSensors. Extracts the embedded DLLs to <runtime>\v<version>\Libraries
 # (verified against the blob), loads them via Add-Type and opens a LibreHardwareMonitor.Hardware.Computer instance with the same
 # flags SensorMonitor.cs uses. Safe to call multiple times (no-op after the first success/failure).
 function Initialize-LibreHardwareMonitor {
+    $driverLock = Lock-LhmDriverPath $Script:AppDir
+    try { return Initialize-LibreHardwareMonitorCore }
+    finally { Unlock-LhmDriverPath $driverLock }
+}
+
+function Initialize-LibreHardwareMonitorCore {
     if ($Script:LHMAvailable) { return $true }
     if ($Script:LHMInitFailed) { return $false }
     # Preferred path: Core\Lib\Sensors.cs owns Computer.Open/Update on one dedicated thread. The

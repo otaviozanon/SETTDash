@@ -154,6 +154,28 @@ try {
     Assert-True (-not (Test-GuiAutoStartEnabled)) "Disable auto-start removes the Run value"
     Assert-Equal 0 $script:RegStore.Count "Disable auto-start leaves no value behind"
 
+    Write-Section "Test-Settings: LibreHardwareMonitor driver location"
+
+    # Dot-source as UTF-8: the repo files carry no BOM, and Windows PowerShell 5.1 would read the
+    # degree sign in this file as ANSI and fail to parse it.
+    $embeddedLib = Join-Path $RepoRoot "Core\Embed\Libraries\EmbeddedLibrariesCore.ps1"
+    . ([scriptblock]::Create([System.IO.File]::ReadAllText($embeddedLib, [System.Text.Encoding]::UTF8)))
+    $driverLock = Lock-LhmDriverPath $script:ScratchDir
+    Assert-True ([bool]$driverLock) "The driver path placeholder is created next to the executable" "$driverLock"
+    Assert-True (Test-Path -LiteralPath $driverLock -PathType Container) "The placeholder is a directory (blocks the .sys write)"
+    $fileBlocked = $false
+    try {
+        [System.IO.File]::Create($driverLock, 1, [System.IO.FileOptions]::DeleteOnClose).Dispose()
+    } catch {
+        $fileBlocked = $true
+        # Caught .NET exceptions still land in $Error; drop ours so the suite's "no unexpected
+        # errors" check keeps its meaning.
+        if ($Error.Count -gt 0) { $Error.RemoveAt(0) }
+    }
+    Assert-True $fileBlocked "LibreHardwareMonitor cannot create SETTDash.sys there"
+    Unlock-LhmDriverPath $driverLock
+    Assert-True (-not (Test-Path -LiteralPath $driverLock)) "The placeholder is removed after the driver opens"
+
     Write-Section "Test-Settings: no unexpected errors"
 
     Assert-Equal 0 @($Error | Where-Object {
