@@ -84,9 +84,9 @@ function Initialize-Vortice3D {
 # falls back to the folder the library was extracted to (%LOCALAPPDATA%\SETTDash\runtime) instead
 # of the user's Desktop or program folder. The placeholder only exists during Open().
 function Lock-LhmDriverPath {
-    param([string]$Dir)
-    if (-not $Dir) { return $null }
-    $path = Join-Path $Dir "SETTDash.sys"
+    param([string]$AppRoot)
+    if (-not $AppRoot) { return $null }
+    $path = Join-Path $AppRoot "SETTDash.sys"
     # A driver file left behind by an older build/crash would block the directory; it is not
     # loaded at this point (nothing opened it yet in this process).
     if (Test-Path -LiteralPath $path -PathType Leaf) {
