@@ -117,14 +117,19 @@ function Get-EnergyInfoRows {
 # plan, live power sensors) - full feature parity with ResetExplode's BatteryInfo.cs.
 function Show-PageYourPCEnergy {
     Clear-GuiContent
-    Add-GuiPageTitle (T "Energy")
 
     $lhmOk = Initialize-LibreHardwareMonitor
     $batteryCards = @(Get-BatteryHealthCards)
+    $energyRows = @(Get-EnergyInfoRows -HasBattery ($batteryCards.Count -gt 0) -LhmOk $lhmOk)
+
+    $exportCategories = [ordered]@{}
+    foreach ($c in $batteryCards) { Add-GuiExportCategory $exportCategories $c.Title $c.Rows }
+    Add-GuiExportCategory $exportCategories (T "Energy") $energyRows
+    Add-GuiPageTitle (T "Energy") -ExportCategories $exportCategories
+
     foreach ($c in $batteryCards) {
         Add-GuiInfoCard -Title $c.Title -Icon "&#xE945;" -AccentColor $c.AccentColor -Rows $c.Rows
     }
 
-    $energyRows = @(Get-EnergyInfoRows -HasBattery ($batteryCards.Count -gt 0) -LhmOk $lhmOk)
     Add-GuiInfoCard -Title (T "Energy") -Icon "&#xE83E;" -Rows $energyRows
 }

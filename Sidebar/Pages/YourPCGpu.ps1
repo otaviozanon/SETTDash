@@ -84,7 +84,6 @@ function Get-GpuSensorRows {
 # sensors for that adapter), adapted to the WMI + LibreHardwareMonitor data available here.
 function Show-PageYourPCGpu {
     Clear-GuiContent
-    Add-GuiPageTitle (T "GPU")
 
     $lhmOk = Initialize-LibreHardwareMonitor
     $nvmlOk = Initialize-Nvml
@@ -95,9 +94,13 @@ function Show-PageYourPCGpu {
     } catch { $gpus = @() }
 
     if (-not $gpus -or $gpus.Count -eq 0) {
+        Add-GuiPageTitle (T "GPU")
         Add-GuiInfoCard -Title (T "GPU") -Icon "&#xE7F4;" -Rows @(@{Label=(T "Status"); Value=(T "No GPU detected.")})
         return
     }
+
+    $exportCategories = [ordered]@{}
+    Add-GuiPageTitle (T "GPU") -ExportCategories $exportCategories
 
     $activeStyle = $Window.FindResource("CategoryPillActiveStyle")
     $normalStyle = $Window.FindResource("CategoryPillStyle")
@@ -124,6 +127,10 @@ function Show-PageYourPCGpu {
         if ($adlOk -and $g.PNPDeviceID -match "VEN_1002&DEV_([0-9A-Fa-f]{4})") {
             $adlIndex = Get-AdlAdapterIndexForDevice -DeviceHex $Matches[1]
         }
+
+        # Export = the card's Info tab rows (WMI/DXGI/NVML specs), generated at click time.
+        $exportRows = { Get-GpuInfoRows $g $nvmlHandle $dxgiAdapter }.GetNewClosure()
+        Add-GuiExportCategory $exportCategories $g.Name $exportRows
 
         $card = New-Object System.Windows.Controls.Border
         if ($cardStyle) { $card.Style = $cardStyle }

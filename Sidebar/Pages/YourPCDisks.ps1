@@ -284,15 +284,20 @@ function Get-DriveMapCards {
 # ResetExplode's Disks page (DiskHealth.cs + DriveMap.cs).
 function Show-PageYourPCDisks {
     Clear-GuiContent
-    Add-GuiPageTitle (T "Disks")
 
     $lhmOk = Initialize-LibreHardwareMonitor
     $healthCards = @(Get-DiskHealthCards -LhmOk $lhmOk)
+    $driveCards = @(Get-DriveMapCards)
+
+    $exportCategories = [ordered]@{}
+    foreach ($c in $healthCards) { Add-GuiExportCategory $exportCategories $c.Title $c.Rows }
+    foreach ($c in $driveCards) { Add-GuiExportCategory $exportCategories $c.Title $c.Rows }
+    Add-GuiPageTitle (T "Disks") -ExportCategories $exportCategories
+
     foreach ($c in $healthCards) {
         Add-GuiInfoCard -Title $c.Title -Icon "&#xEDA2;" -AccentColor $c.AccentColor -Rows $c.Rows
     }
 
-    $driveCards = @(Get-DriveMapCards)
     foreach ($c in $driveCards) {
         Add-GuiInfoCard -Title $c.Title -Icon "&#xE88E;" -Rows $c.Rows
     }

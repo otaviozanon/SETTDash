@@ -302,12 +302,58 @@ function Add-GuiIconTitle {
     $Panel.AddChild($row)
 }
 
-# Adds the big page title text block at the top of $pnlContent for the current page.
-function Add-GuiPageTitle { param([string]$Title)
+# Adds the big page title text block at the top of $pnlContent for the current page. When
+# $ExportCategories is given, a right-aligned "Export Report" button is added next to the title
+# (same HTML/PDF report as "Your PC > System", fed with the rows this page shows on screen).
+function Add-GuiPageTitle { param([string]$Title, $ExportCategories)
     $t = New-Object System.Windows.Controls.TextBlock
     $t.Style = $Window.FindResource("PageTitleStyle")
     $t.Text = $Title
-    $pnlContent.AddChild($t)
+    if (-not $ExportCategories) {
+        $pnlContent.AddChild($t)
+        return
+    }
+
+    $header = New-Object System.Windows.Controls.Grid
+    $header.Margin = "0,0,0,12"
+    $header.ColumnDefinitions.Add((New-Object System.Windows.Controls.ColumnDefinition)) | Out-Null
+    $btnColumn = New-Object System.Windows.Controls.ColumnDefinition
+    $btnColumn.Width = [System.Windows.GridLength]::Auto
+    $header.ColumnDefinitions.Add($btnColumn) | Out-Null
+
+    $t.Margin = "0"
+    $header.AddChild($t)
+    $btn = New-GuiExportReportButton -Categories $ExportCategories -PageTitle $Title
+    $btn.HorizontalAlignment = "Right"
+    $btn.VerticalAlignment = "Top"
+    [System.Windows.Controls.Grid]::SetColumn($btn, 1)
+    $header.AddChild($btn)
+    $pnlContent.AddChild($header)
+}
+
+# Creates the "Export Report" button shared by the "Your PC" pages. The click handler reuses
+# Export-GuiSystemReport, so every page produces the same single-file HTML report opened in the
+# browser for print/PDF.
+function New-GuiExportReportButton {
+    param($Categories, [string]$PageTitle)
+    $btn = New-Object System.Windows.Controls.Button
+    $btn.Content = T "Export Report"
+    $installStyle = $Window.FindResource("InstallButtonStyle")
+    if ($installStyle) { $btn.Style = $installStyle }
+    $btn.Margin = "16,0,0,0"
+    $btn.Add_Click({ Export-GuiSystemReport -Categories $Categories -PageTitle $PageTitle }.GetNewClosure())
+    return $btn
+}
+
+# Adds one category (section) to an export dictionary. $Rows is either an array of row hashtables
+# or a scriptblock returning them. A duplicate name (e.g. two identical disks) gets a counter
+# suffix so the OrderedDictionary never throws.
+function Add-GuiExportCategory {
+    param($Categories, [string]$Name, $Rows)
+    $key = $Name
+    $i = 2
+    while ($Categories.Contains($key)) { $key = "$Name ($i)"; $i++ }
+    $Categories[$key] = $Rows
 }
 
 # Creates a styled button inside $Panel that, on click, clears the log, resets the progress bar,
@@ -892,13 +938,7 @@ function Show-GuiCategoryDetailPage {
         $optStack.AddChild($btn)
     }
 
-    $exportBtn = New-Object System.Windows.Controls.Button
-    $exportBtn.Content = T "Export Report"
-    $installStyle = $Window.FindResource("InstallButtonStyle")
-    if ($installStyle) { $exportBtn.Style = $installStyle }
-    $exportBtn.Margin = "16,0,0,0"
-    $exportBtn.Add_Click({ Export-GuiSystemReport -Categories $Categories -PageTitle $PageTitle }.GetNewClosure())
-    $optStack.AddChild($exportBtn)
+    $optStack.AddChild((New-GuiExportReportButton -Categories $Categories -PageTitle $PageTitle))
 
     $firstName = @($Categories.Keys)[0]
     if ($firstName) { & $renderCategory $firstName }

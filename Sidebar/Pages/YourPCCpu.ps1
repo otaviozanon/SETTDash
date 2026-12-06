@@ -86,7 +86,6 @@ function Get-CpuSensorRows {
 # SensorMonitor rows filtered by HardwareType.Cpu for live data), same layout pattern as Show-PageYourPCGpu.
 function Show-PageYourPCCpu {
     Clear-GuiContent
-    Add-GuiPageTitle (T "CPU")
 
     $pawnIOInstalled = Test-PawnIOInstalled
     $lhmOk = Initialize-LibreHardwareMonitor
@@ -96,9 +95,13 @@ function Show-PageYourPCCpu {
     } catch { $cpus = @() }
 
     if (-not $cpus -or $cpus.Count -eq 0) {
+        Add-GuiPageTitle (T "CPU")
         Add-GuiInfoCard -Title (T "CPU") -Icon "&#xE950;" -Rows @(@{Label=(T "Status"); Value=(T "No CPU detected.")})
         return
     }
+
+    $exportCategories = [ordered]@{}
+    Add-GuiPageTitle (T "CPU") -ExportCategories $exportCategories
 
     $activeStyle = $Window.FindResource("CategoryPillActiveStyle")
     $normalStyle = $Window.FindResource("CategoryPillStyle")
@@ -125,6 +128,10 @@ function Show-PageYourPCCpu {
 
     foreach ($c in $cpus) {
         $cacheSizes = @{ L1 = $(if ($cacheSum) { [int64]$cacheSum.Sum } else { 0 }) }
+
+        # Export = the card's Info tab rows (WMI specs), generated at click time.
+        $exportRows = { Get-CpuInfoRows $c $cacheSizes }.GetNewClosure()
+        Add-GuiExportCategory $exportCategories $c.Name.Trim() $exportRows
 
         $card = New-Object System.Windows.Controls.Border
         if ($cardStyle) { $card.Style = $cardStyle }

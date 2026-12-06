@@ -298,50 +298,27 @@ function Show-PageYourPCSensors {
 
     $lhmOk = Initialize-LibreHardwareMonitor
     $allRows = Get-AllSensorRows -LhmOk $lhmOk -PawnIOInstalled $pawnIOInstalled
+    # Live list shared with the refresh timer below; the export reads it at click time.
+    $rowsBox = @{ Rows = $allRows }
 
     Clear-GuiContent
-    Add-GuiPageTitle (T "Sensors")
+    $exportCategories = [ordered]@{}
+    $exportRows = {
+        $rows = @()
+        foreach ($group in ($rowsBox.Rows | Group-Object HardwareName)) {
+            $rows += @{IsHeader=$true; Label=$group.Name}
+            foreach ($r in $group.Group) {
+                $value = if ($r.MinText -and $r.MinText -ne "—") { "$($r.ValueText) (min $($r.MinText) / max $($r.MaxText))" } else { $r.ValueText }
+                $rows += @{Label="$($r.SensorName) [$($r.CategoryDisplay)]"; Value=$value}
+            }
+        }
+        $rows
+    }.GetNewClosure()
+    Add-GuiExportCategory $exportCategories (T "Sensors") $exportRows
+    Add-GuiPageTitle (T "Sensors") -ExportCategories $exportCategories
 
     # ---- Header row: subtitle + search box (like ResetExplode's StatusText + SensorSearch) ----
-    $headerGrid = New-Object System.Windows.Controls.Grid
-    $headerGrid.Margin = "0,0,0,14"
-    $subTitle = New-Object System.Windows.Controls.TextBlock
-    $subTitle.Text = if ($lhmOk) { T "Live sensor readings" } else { T "Limited readings (install PawnIO for full CPU sensors)" }
-    $subTitle.FontSize = 12
-    $subTitle.HorizontalAlignment = "Left"
-    $subTitle.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "Brush_TextSecondary")
-    $headerGrid.AddChild($subTitle)
-
-    $searchBorder = New-Object System.Windows.Controls.Border
-    $searchBorder.SetResourceReference([System.Windows.Controls.Border]::BackgroundProperty, "Brush_CardBg")
-    $searchBorder.SetResourceReference([System.Windows.Controls.Border]::BorderBrushProperty, "Brush_CardBorder")
-    $searchBorder.BorderThickness = "1"
-    $searchBorder.SetResourceReference([System.Windows.Controls.Border]::CornerRadiusProperty, "Theme_CornerRadius")
-    $searchBorder.Padding = "8,4,8,4"
-    $searchBorder.Width = 260
-    $searchBorder.HorizontalAlignment = "Right"
-    $searchStack = New-Object System.Windows.Controls.StackPanel
-    $searchStack.Orientation = "Horizontal"
-    $searchIcon = New-Object System.Windows.Controls.TextBlock
-    $searchIcon.Text = [char]0xE721
-    $searchIcon.FontFamily = "Segoe MDL2 Assets"
-    $searchIcon.FontSize = 12
-    $searchIcon.VerticalAlignment = "Center"
-    $searchIcon.Margin = "0,0,6,0"
-    $searchIcon.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, "Brush_TextMuted")
-    $searchStack.AddChild($searchIcon)
-    $searchBox = New-Object System.Windows.Controls.TextBox
-    $searchBox.Width = 210
-    $searchBox.Background = "Transparent"
-    $searchBox.BorderThickness = "0"
-    $searchBox.SetResourceReference([System.Windows.Controls.TextBox]::ForegroundProperty, "Brush_TextPrimary")
-    $searchBox.SetResourceReference([System.Windows.Controls.TextBox]::CaretBrushProperty, "Brush_Accent")
-    $searchBox.SetResourceReference([System.Windows.Controls.TextBox]::FontFamilyProperty, "Theme_FontFamily")
-    $searchBox.Tag = (T "Search sensor or hardware...")
-    $searchStack.AddChild($searchBox)
-    $searchBorder.Child = $searchStack
-    $headerGrid.AddChild($searchBorder)
-    $pnlContent.AddChild($headerGrid)
+    $searchBox = Add-GuiPageSearchHeader -SubtitleText $(if ($lhmOk) { T "Live sensor readings" } else { T "Limited readings (install PawnIO for full CPU sensors)" }) -Placeholder (T "Search sensor or hardware...")
 
     # ---- Category pills ----
     $pillsCard = New-Object System.Windows.Controls.Border
@@ -420,11 +397,6 @@ function Show-PageYourPCSensors {
     $detailCard.Child = $grid
     $pnlContent.AddChild($detailCard)
 
-    # $rowsBox.Rows holds the live sensor list - a hashtable is a reference type, so mutating
-    # .Rows on each timer tick (below) is immediately visible to $render without needing
-    # GetNewClosure() to re-snapshot it (plain array/variable reassignment would NOT be visible
-    # to the already-created closure).
-    $rowsBox = @{ Rows = $allRows }
     $state = @{ Category = $null; Search = "" }
     $pillButtons = @{}
     $activeStyle = $Window.FindResource("CategoryPillActiveStyle")
