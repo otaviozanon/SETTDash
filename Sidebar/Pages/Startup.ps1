@@ -177,12 +177,22 @@ function Show-PageStartup {
     $Script:pnlSchedItems = New-Object System.Windows.Controls.StackPanel
     $Script:SchedItemsBox = New-CleanListContainer $Script:pnlSchedItems
     $Script:SchedItemsToggle = { param($it) return Set-ScheduledTaskEnabled -Item $it -Enabled (-not [bool]$it.Selected) }
+    # Trash icon on each row: confirm, delete that one task, then rescan the list.
+    $Script:SchedItemDelete = {
+        param($it)
+        $ok = Show-GuiConfirm -Title (T "Delete Scheduled Item") -Icon "&#xE74D;" `
+            -Message "$(T 'This permanently deletes the scheduled task') '$($it.Label)'. $(T 'Continue?')" `
+            -ConfirmText (T "Delete")
+        if (-not $ok) { return }
+        if (Remove-ScheduledTaskItem -Item $it) { Write-GuiLog ((T "Deleted scheduled item: {0}") -f $it.Label) "OK" }
+        & $Script:RescanSchedItems
+    }
     $Script:SchedScanWork = { Get-ScheduledTaskItems }
     $Script:SchedScanDone = {
         param($items)
         $Script:SchedItems = @($items)
         Set-GuiProgress 90
-        Set-CleanChecklist $Script:pnlSchedItems $Script:SchedItems (T "No scheduled items found.") "toggle" $Script:SchedItemsToggle
+        Set-CleanChecklist $Script:pnlSchedItems $Script:SchedItems (T "No scheduled items found.") "toggle" $Script:SchedItemsToggle $Script:SchedItemDelete
         Set-GuiProgress 0
         Write-GuiLog ((T "Scheduled items: {0} tasks found") -f $Script:SchedItems.Count) "OK"
     }
@@ -191,7 +201,7 @@ function Show-PageStartup {
             -Name "Scheduled items scan" -OnDone $Script:SchedScanDone | Out-Null
     }
     $panelSched = New-Object System.Windows.Controls.StackPanel
-    Add-GuiCard (T "Scheduled Items") (T "Task Scheduler items that do not belong to Windows. Microsoft's own tasks are never listed, so they cannot be disabled or deleted here. Enable, disable or delete the selected third-party tasks.") {
+    Add-GuiCard (T "Scheduled Items") (T "Task Scheduler items that do not belong to Windows. Microsoft's own tasks are never listed, so they cannot be disabled or deleted here. Enable or disable a task with its button, or delete it with the trash icon on its row.") {
         param($p)
         $p.AddChild((New-CleanSearchBox (T "Search name or path...")))
         $p.Children[0].Tag.Add_TextChanged({
@@ -199,17 +209,6 @@ function Show-PageStartup {
             Set-CleanFilter $Script:pnlSchedItems $s.Text
         })
         Add-GuiBackgroundBtn $p (T "Scan") $Script:SchedScanWork @('Get-ScheduledTaskItems') $Script:SchedScanDone -Style "RevertButtonStyle"
-        Add-GuiBtn $p (T "Delete Selected") "ActionButtonStyle" {
-            $selected = @(Get-CleanSelected $Script:SchedItems)
-            if ($selected.Count -eq 0) { Write-GuiLog (T "No items selected.") "WARN"; return }
-            $ok = Show-GuiConfirm -Title (T "Delete Scheduled Items") -Icon "&#xE74D;" `
-                -Message "$(T 'This permanently deletes the') $($selected.Count) $(T 'selected scheduled task(s). Continue?')" `
-                -ConfirmText (T "Delete")
-            if (-not $ok) { return }
-            foreach ($it in $selected) { Remove-ScheduledTaskItem -Item $it }
-            Write-GuiLog ((T "Deleted {0} scheduled item(s).") -f $selected.Count) "OK"
-            & $Script:RescanSchedItems
-        }
     } "&#xE823;" -WrapButtons -TargetPanel $panelSched
     $panelSched.AddChild($Script:SchedItemsBox)
     $panelSched.Visibility = "Collapsed"

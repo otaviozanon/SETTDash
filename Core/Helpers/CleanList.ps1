@@ -113,8 +113,10 @@ function Add-CleanSelectAllBtn {
 # bottom line = Detail (path/location), indented under the name. $Mode: 'size' | 'toggle' | 'plain'.
 # $OnToggle (used only in 'toggle' mode): scriptblock invoked as & $OnToggle $item -> should
 # return $true/$false for the new enabled state (used to flip the button's own enabled label).
+# $OnDelete (optional): scriptblock invoked as & $OnDelete $item when that row's trash icon is
+# clicked. The scriptblock owns confirmation + deletion + list refresh.
 function Set-CleanChecklist {
-    param($Panel, [array]$Items, [string]$EmptyText = (T "Nothing found."), [string]$Mode = "plain", $OnToggle = $null)
+    param($Panel, [array]$Items, [string]$EmptyText = (T "Nothing found."), [string]$Mode = "plain", $OnToggle = $null, $OnDelete = $null)
     $Panel.Children.Clear()
     if ($Panel.Tag -is [System.Windows.Controls.Button]) { $Panel.Tag.Content = T "Select all" }
     if (-not $Items -or $Items.Count -eq 0) {
@@ -144,9 +146,11 @@ function Set-CleanChecklist {
         $colCb = New-Object System.Windows.Controls.ColumnDefinition; $colCb.Width = "Auto"
         $colName = New-Object System.Windows.Controls.ColumnDefinition; $colName.Width = "1*"
         $colRight = New-Object System.Windows.Controls.ColumnDefinition; $colRight.Width = "Auto"
+        $colDel = New-Object System.Windows.Controls.ColumnDefinition; $colDel.Width = "Auto"
         $topGrid.ColumnDefinitions.Add($colCb)
         $topGrid.ColumnDefinitions.Add($colName)
         $topGrid.ColumnDefinitions.Add($colRight)
+        $topGrid.ColumnDefinitions.Add($colDel)
 
         $cb = New-Object System.Windows.Controls.CheckBox
         $cb.IsChecked = [bool]$item.Selected
@@ -206,6 +210,28 @@ function Set-CleanChecklist {
             }.GetNewClosure()
             $toggleBtn.Add_Click($toggleHandler)
             $topGrid.AddChild($toggleBtn)
+        }
+        if ($OnDelete) {
+            $delBtn = New-Object System.Windows.Controls.Button
+            $delBtn.Content = [char]0xE74D
+            $delBtn.FontFamily = "Segoe MDL2 Assets"
+            $delBtn.FontSize = 13
+            $delBtn.Padding = "8,3,8,3"
+            $delBtn.Margin = "6,0,0,0"
+            $delBtn.ToolTip = (T "Delete")
+            $delBtn.SetResourceReference([System.Windows.Controls.Button]::BackgroundProperty, "Brush_HoverBg")
+            $delBtn.SetResourceReference([System.Windows.Controls.Button]::ForegroundProperty, "Brush_DangerHover")
+            $delBtn.SetResourceReference([System.Windows.Controls.Button]::BorderBrushProperty, "Brush_Border")
+            $delBtn.BorderThickness = "1"
+            $delBtn.Cursor = "Hand"
+            $delBtn.VerticalAlignment = "Center"
+            [System.Windows.Controls.Grid]::SetColumn($delBtn, 3)
+            $delBtn.Add_Click({
+                param($s, $e)
+                $e.Handled = $true
+                & $OnDelete $item
+            }.GetNewClosure())
+            $topGrid.AddChild($delBtn)
         }
         $outer.AddChild($topGrid)
 

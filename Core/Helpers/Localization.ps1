@@ -325,10 +325,12 @@ $Script:PT_BR = @{
     "Search service name or path..."                                        = "Buscar nome ou caminho do serviço..."
     "Show Microsoft services"                                               = "Mostrar serviços da Microsoft"
     "Scheduled Items"                                                       = "Itens Agendados"
-    "Task Scheduler items that do not belong to Windows. Microsoft's own tasks are never listed, so they cannot be disabled or deleted here. Enable, disable or delete the selected third-party tasks." = "Itens do Agendador de Tarefas que não pertencem ao Windows. As tarefas da própria Microsoft nunca são listadas, então não podem ser desabilitadas ou excluídas aqui. Habilite, desabilite ou exclua as tarefas de terceiros selecionadas."
+    "Task Scheduler items that do not belong to Windows. Microsoft's own tasks are never listed, so they cannot be disabled or deleted here. Enable or disable a task with its button, or delete it with the trash icon on its row." = "Itens do Agendador de Tarefas que não pertencem ao Windows. As tarefas da própria Microsoft nunca são listadas, então não podem ser desabilitadas ou excluídas aqui. Habilite ou desabilite uma tarefa pelo botão dela, ou exclua-a pela lixeira na linha."
     "No scheduled items found."                                             = "Nenhum item agendado encontrado."
-    "Delete Scheduled Items"                                                = "Excluir Itens Agendados"
-    "selected scheduled task(s). Continue?"                                 = "a(s) tarefa(s) agendada(s) selecionada(s). Continuar?"
+    "Delete Scheduled Item"                                                 = "Excluir Item Agendado"
+    "This permanently deletes the scheduled task"                           = "Isso exclui permanentemente a tarefa agendada"
+    "Deleted scheduled item: {0}"                                           = "Item agendado excluído: {0}"
+    "Continue?"                                                             = "Continuar?"
 
     # Sidebar/Pages/All.ps1
     "One-Click Full Optimization"                                           = "Otimização Completa com Um Clique"
