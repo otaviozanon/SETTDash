@@ -9,7 +9,7 @@ function Invoke-LaunchApp {
     else { Write-GuiLog ((T "{0} not found") -f $ExeName) "ERR" }
 }
 
-# Used by: Utilities ("vibranceGUI", "TimerResolution")
+# Used by: Utilities ("TimerResolution")
 function Invoke-LaunchToDesktop {
     param([string]$ExeName, [string]$Label)
     $src = Get-EmbeddedProgramPath $ExeName

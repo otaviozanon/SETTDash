@@ -246,7 +246,7 @@ $sweepFixtures = @{
     # These need a real embedded program name: an empty one is not in $Script:EmbeddedPrograms and
     # would be reported as "not found" instead of exercising the launch path.
     'Invoke-LaunchApp'       = @{ ExeName = 'DnsJumper.exe'; Label = 'DnsJumper' }
-    'Invoke-LaunchToDesktop' = @{ ExeName = 'vibranceGUI.exe'; Label = 'vibranceGUI' }
+    'Invoke-LaunchToDesktop' = @{ ExeName = 'TimerResolution.exe'; Label = 'TimerResolution' }
     'Set-ScheduledTaskEnabled'  = @{ Item = $sweepStartupItem }
 }
 

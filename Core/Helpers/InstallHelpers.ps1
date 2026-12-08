@@ -49,8 +49,9 @@ function Invoke-InstallWingetApp {
     } else { Write-GuiLog ((T "{0} : no fallback URL available") -f $Name) "ERR" }
 }
 # Used by: Invoke-DownloadLatestRelease and direct-download buttons (Uninstalr)
-# Streams $Url to the Desktop with the progress bar and opens the saved file. Downloads to the
-# runtime folder first, so a cancelled/failed transfer never leaves a broken file on the Desktop.
+# Streams $Url to the Desktop with the progress bar. Downloads to the runtime folder first, so a
+# cancelled/failed transfer never leaves a broken file on the Desktop. The file is not executed:
+# the user decides when to open it.
 function Invoke-DownloadDirectFile {
     param([string]$Url, [string]$FileName, [string]$Label = $FileName, [long]$Size = 0)
     try {
@@ -80,15 +81,14 @@ function Invoke-DownloadDirectFile {
         Move-Item -LiteralPath $tmp -Destination $dest -Force
         Set-GuiProgress 100
         Write-GuiLog ((T "{0} saved to Desktop") -f $Label) "OK"
-        Start-Process $dest
     } catch {
         Set-GuiProgress 0
         Write-GuiLog ((T "{0} download failed: {1}") -f $Label, $_.Exception.Message) "ERR"
     }
 }
 # Used by: Utilities ("SETT Memory Cleaner", "SETT Metter", "SETT VPN", "SETT Converter"), GpuSoftware (mVolt, GPU-Z, NVCleanstall, Nvidia Profile Inspector, RadeonSlimmer) and Installers (SETT apps, YTSage, Nusa, LuaTools)
-# Downloads the newest asset of a repo's latest GitHub release to the Desktop and launches it, so
-# the button always delivers the current build instead of a version pinned here. Runs in a
+# Downloads the newest asset of a repo's latest GitHub release to the Desktop, so the button always
+# delivers the current build instead of a version pinned here. Runs in a
 # background job (Add-GuiBackgroundBtn): the progress bar follows the transfer and the window
 # keeps painting while a large .exe is fetched.
 function Invoke-DownloadLatestRelease {
@@ -110,7 +110,7 @@ function Invoke-DownloadLatestRelease {
 # Used by: GpuSoftware ("NvidiaInspector", GPU-Z, NVCleanstall), CPU (ThrottleStop)
 # TechPowerUp has no stable file URL: the download is a two-step POST (version id, then mirror
 # server id) that returns the file itself, so both ids are read from the app page and posted back.
-# Saves to the Desktop and opens the file, same as the GitHub downloader above.
+# Saves to the Desktop, same as the GitHub downloader above.
 function Invoke-DownloadTechPowerUpApp {
     param([string]$Url, [string]$Label)
     Write-GuiLog ((T "Looking up the latest {0} download on TechPowerUp...") -f $Label) "STEP"
@@ -140,7 +140,6 @@ function Invoke-DownloadTechPowerUpApp {
         Move-Item -LiteralPath $tmp -Destination $dest -Force
         Set-GuiProgress 100
         Write-GuiLog ((T "{0} saved to Desktop") -f $file) "OK"
-        Start-Process $dest
     } catch {
         Set-GuiProgress 0
         Write-GuiLog ((T "{0} download failed: {1}") -f $Label, $_.Exception.Message) "ERR"

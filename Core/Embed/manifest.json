@@ -198,15 +198,6 @@
                       "version":  "1, 2, 0, 1",
                       "bytes":  32768,
                       "sha256":  "8a0c6871ec6e09e4193f537884111006a947d7b3e9260110907777d0c4dd68d3"
-                  },
-                  {
-                      "name":  "vibranceGUI.exe",
-                      "file":  "Core/Embed/Programs/vibranceGUI.exe.ps1",
-                      "product":  "vibrance.GUI",
-                      "company":  "juvlarN",
-                      "version":  "2.3.1.1",
-                      "bytes":  794624,
-                      "sha256":  "1cbaa4d4c817743a7ec88bdc3f8d15200e543a86e0b3374c6d05a15a0762970f"
                   }
               ]
 }

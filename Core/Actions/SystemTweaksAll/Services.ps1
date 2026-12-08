@@ -245,7 +245,8 @@ function Enable-Printer {
         @{Path="HKLM:\SYSTEM\CurrentControlSet\Services\PrintWorkflowUserSvc"; Name="Start"; Type="DWORD"; Value=3}
     )
     Invoke-RegistryApply -Settings $svc -Label "Enabling Printer"
-    Write-GuiLog ((T "{0} printer services enabled (reboot required)") -f $svc.Count) "OK"
+    Start-Service -Name "Spooler" -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Write-GuiLog ((T "{0} printer services enabled") -f $svc.Count) "OK"
     Set-GuiProgress 0
 }
 
@@ -260,7 +261,8 @@ function Disable-Printer {
         @{Path="HKLM:\SYSTEM\CurrentControlSet\Services\PrintWorkflowUserSvc"; Name="Start"; Type="DWORD"; Value=4}
     )
     Invoke-RegistryApply -Settings $svc -Label "Disabling Printer"
-    Write-GuiLog ((T "{0} printer services disabled (reboot required)") -f $svc.Count) "OK"
+    Stop-Service -Name "Spooler" -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Write-GuiLog ((T "{0} printer services disabled") -f $svc.Count) "OK"
     Set-GuiProgress 0
 }
 #endregion 
@@ -273,7 +275,8 @@ function Enable-Notifications {
         @{Path="HKLM:\SYSTEM\CurrentControlSet\Services\WpnService"; Name="Start"; Type="DWORD"; Value=2}
     )
     Invoke-RegistryApply -Settings $svc -Label "Enabling Notifications"
-    Write-GuiLog ((T "{0} notification service enabled (reboot required)") -f $svc.Count) "OK"
+    Start-Service -Name "WpnService" -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Write-GuiLog ((T "{0} notification service enabled") -f $svc.Count) "OK"
     Set-GuiProgress 0
 }
 
@@ -284,7 +287,8 @@ function Disable-Notifications {
         @{Path="HKLM:\SYSTEM\CurrentControlSet\Services\WpnService"; Name="Start"; Type="DWORD"; Value=4}
     )
     Invoke-RegistryApply -Settings $svc -Label "Disabling Notifications"
-    Write-GuiLog ((T "{0} notification service disabled (reboot required)") -f $svc.Count) "OK"
+    Stop-Service -Name "WpnService" -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Write-GuiLog ((T "{0} notification service disabled") -f $svc.Count) "OK"
     Set-GuiProgress 0
 }
 #endregion
@@ -301,7 +305,8 @@ function Enable-Bluetooth {
         @{Path="HKLM:\SYSTEM\CurrentControlSet\Services\BluetoothUserService"; Name="Start"; Type="DWORD"; Value=3}
     )
     Invoke-RegistryApply -Settings $svc -Label "Enabling Bluetooth"
-    Write-GuiLog ((T "{0} bluetooth services enabled (reboot required)") -f $svc.Count) "OK"
+    Start-Service -Name "bthserv" -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Write-GuiLog ((T "{0} bluetooth services enabled") -f $svc.Count) "OK"
     Set-GuiProgress 0
 }
 
@@ -316,7 +321,8 @@ function Disable-Bluetooth {
         @{Path="HKLM:\SYSTEM\CurrentControlSet\Services\BluetoothUserService"; Name="Start"; Type="DWORD"; Value=4}
     )
     Invoke-RegistryApply -Settings $svc -Label "Disabling Bluetooth"
-    Write-GuiLog ((T "{0} bluetooth services disabled (reboot required)") -f $svc.Count) "OK"
+    Stop-Service -Name "bthserv" -Force -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
+    Write-GuiLog ((T "{0} bluetooth services disabled") -f $svc.Count) "OK"
     Set-GuiProgress 0
 }
 #endregion

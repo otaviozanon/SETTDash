@@ -132,7 +132,6 @@ $parts = @(
     "Core\Embed\Programs\TimerResolution.exe.ps1",
     "Core\Embed\Programs\sPowers_x64.exe.ps1",
     "Core\Embed\Programs\settPowerPlan.pow.ps1",
-    "Core\Embed\Programs\vibranceGUI.exe.ps1",
     "Main\Window.ps1",
     "Core\Embed\Fonts\EmbeddedMonospaceFont.ps1",
     "Core\Embed\Libraries\EmbeddedLibrariesCore.ps1",
