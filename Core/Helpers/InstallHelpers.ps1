@@ -86,7 +86,7 @@ function Invoke-DownloadDirectFile {
         Write-GuiLog ((T "{0} download failed: {1}") -f $Label, $_.Exception.Message) "ERR"
     }
 }
-# Used by: Utilities ("SETT Memory Cleaner", "SETT Metter", "SETT VPN", "SETT Converter"), GpuSoftware (mVolt, GPU-Z, NVCleanstall, Nvidia Profile Inspector, RadeonSlimmer) and Installers (SETT apps, YTSage, Nusa, LuaTools)
+# Used by: Utilities (SETT card), GpuSoftware (mVolt, GPU-Z, NVCleanstall, Nvidia Profile Inspector, RadeonSlimmer) and Installers (YTSage, Nusa, LuaTools)
 # Downloads the newest asset of a repo's latest GitHub release to the Desktop, so the button always
 # delivers the current build instead of a version pinned here. Runs in a
 # background job (Add-GuiBackgroundBtn): the progress bar follows the transfer and the window

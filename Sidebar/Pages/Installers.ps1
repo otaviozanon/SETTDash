@@ -38,8 +38,6 @@ function Show-PageInstallers {
         Add-GuiBtn $w "Firemin" "InstallButtonStyle" { Invoke-InstallWingetApp "Firemin" "Firemin" -FallbackUrl "https://rizonesoft.com/downloads/firemin/" }
         Add-GuiBtn $w "AirLiveDrive" "InstallButtonStyle" { Invoke-InstallWingetApp "AirLiveDrive" "Air Live Drive" -FallbackUrl "https://www.airlivedrive.com/en/" }
         Add-GuiBackgroundBtn $w "Uninstalr" { Invoke-DownloadDirectFile -Url "https://uninstalr.com/Uninstalr_Setup.exe" -FileName "Uninstalr_Setup.exe" -Label "Uninstalr" } @('Invoke-DownloadDirectFile') $null "InstallButtonStyle"
-        Add-GuiBackgroundBtn $w "SETT Metter" { Invoke-DownloadLatestRelease -RepoOwner "otaviozanon" -RepoName "SETTMetter" -Label "SETT Metter" } @('Invoke-DownloadLatestRelease') $null "InstallButtonStyle"
-        Add-GuiBackgroundBtn $w "SETT Converter" { Invoke-DownloadLatestRelease -RepoOwner "otaviozanon" -RepoName "SETTConverter" -Label "SETT Converter" } @('Invoke-DownloadLatestRelease') $null "InstallButtonStyle"
         Add-GuiBtn $w "FDM" "InstallButtonStyle" { Invoke-InstallWingetApp "Softdeluxe.FreeDownloadManager" "FDM" -FallbackUrl "https://www.freedownloadmanager.org/" }
     } "&#xEA99;" "Brush_AccentWarm" -WrapButtons
     Add-GuiCard (T "Desktop") (T "Customization tools.") {
@@ -69,6 +67,5 @@ function Show-PageInstallers {
         Add-GuiBtn $w "ProtonVPN" "InstallButtonStyle" { Invoke-InstallWingetApp "Proton.ProtonVPN" "Proton VPN" -FallbackUrl "https://protonvpn.com/" }
         Add-GuiBtn $w "Pritunl" "InstallButtonStyle" { Invoke-InstallWingetApp "Pritunl.PritunlClient" "Pritunl" -FallbackUrl "https://client.pritunl.com/#install" }
         Add-GuiBtn $w "Riseup" "InstallButtonStyle" { Invoke-InstallWingetApp "Riseup.RiseupVPN" "Riseup VPN" -FallbackUrl "https://riseup.net/pt/windows" }
-        Add-GuiBackgroundBtn $w "SettVPN" { Invoke-DownloadLatestRelease -RepoOwner "otaviozanon" -RepoName "SettVPN" -Label "SettVPN" } @('Invoke-DownloadLatestRelease') $null "InstallButtonStyle"
     } "&#xEA18;" "Brush_AccentBlue" -WrapButtons
 }

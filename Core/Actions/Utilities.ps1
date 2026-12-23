@@ -24,7 +24,7 @@ function Invoke-LaunchToDesktop {
     } catch { Write-GuiLog ((T "Failed to copy {0} to Desktop: {1}") -f $Label, $_) "ERR" }
 }
 
-# Used by: Utilities ("SETT UTILITY Extension" > "Download Extension")
+# Used by: Utilities ("SETT UTILITY Extension" > "Extension")
 # Pinned to a commit + SHA-256 so a change on the upstream branch cannot alter what gets extracted.
 # To update: pick the new commit of setttz/settUtility, hash its zip and replace both values.
 $Script:SettUtilityCommit = "7f9f71200edba912cae8212d0e5df01600caa42a"

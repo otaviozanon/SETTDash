@@ -389,15 +389,10 @@ $Script:PT_BR = @{
     "System tools and utilities."                                           = "Ferramentas e utilitários do sistema."
     "Monitor"                                                               = "Monitor"
     "Monitoring and display tools (copied to Desktop)."                     = "Ferramentas de monitoramento e exibição (copiadas para a Área de Trabalho)."
-    "Memory cleaning and optimization tool. Downloads to your Desktop." = "Ferramenta de limpeza e otimização de memória. Baixa para sua Área de Trabalho."
-    "Taskbar monitor for battery, CPU, RAM, GPU, VRAM and temperatures. Downloads to your Desktop." = "Monitor da barra de tarefas para bateria, CPU, RAM, GPU, VRAM e temperaturas. Baixa para sua Área de Trabalho."
-    "Portable file converter for documents, images, media, archives and PDF. Downloads to your Desktop." = "Conversor de arquivos portátil para documentos, imagens, mídia, arquivos compactados e PDF. Baixa para sua Área de Trabalho."
-    "VPN client. Downloads to your Desktop."      = "Cliente VPN. Baixa para sua Área de Trabalho."
-    "Per-game color profiles: digital vibrance, saturation, gamma and resolution switching, restored when you leave the game. Downloads to your Desktop." = "Perfis de cor por jogo: vibrance digital, saturação, gama e troca de resolução, restaurados quando você sai do jogo. Baixa para sua Área de Trabalho."
+    "SETT tools: color profiles, memory cleaner, taskbar monitor, VPN, file converter, file sharing and Chrome extension. Apps download to your Desktop; the extension downloads to your Downloads folder." = "Ferramentas SETT: perfis de cor, limpeza de memória, monitor da barra de tarefas, VPN, conversor de arquivos, compartilhamento de arquivos e extensão do Chrome. Aplicativos são baixados para a Área de Trabalho; a extensão é baixada para a pasta Downloads."
     "Filter Keys"                                                           = "Teclas de Filtragem"
     "Download"                                                              = "Baixar"
-    "Chrome browser extension for enhanced utility features. Downloads to your Downloads folder, then load unpacked in chrome://extensions." = "Extensão para o navegador Chrome com recursos utilitários avançados. Baixa para sua pasta Downloads; depois carregue sem compactação em chrome://extensions."
-    "Download Extension"                                                    = "Baixar Extensão"
+    "Extension"                                                             = "Extensão"
 
     # Sidebar/Pages/WinShortcuts.ps1
     "Settings Shortcuts"                                                    = "Atalhos de Configurações"
